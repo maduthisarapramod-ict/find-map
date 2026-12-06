@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>TrailGuard AI Pro — Sri Lanka Tactical GPS & AI Navigator</title>
+    <title>TrailGuard AI Pro — Sri Lanka Tactical GPS, Squad & AI Navigator</title>
     
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -11,12 +11,16 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- MQTT.js for Real-Time 40+ Member Multi-Room Sync -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <!-- PeerJS for Real-Time Group Voice Calls -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&family=Noto+Sans+Tamil:wght@400;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 
     <style>
         :root {
-            --glass-bg: rgba(11, 17, 32, 0.88);
+            --glass-bg: rgba(11, 17, 32, 0.90);
             --glass-border: rgba(255, 255, 255, 0.14);
         }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -48,6 +52,18 @@
             0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.75); }
             70% { box-shadow: 0 0 0 18px rgba(16, 185, 129, 0); }
             100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* Emergency Red Beacon Pulse on Map */
+        .sos-beacon-ring {
+            width: 26px; height: 26px; border-radius: 50%;
+            background: #ef4444; border: 3px solid #ffffff;
+            animation: sosFlash 0.9s infinite;
+        }
+        @keyframes sosFlash {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.95); background: #ef4444; }
+            50% { transform: scale(1.25); box-shadow: 0 0 0 24px rgba(239, 68, 68, 0); background: #dc2626; }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); background: #ef4444; }
         }
 
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
@@ -99,7 +115,7 @@
                 </div>
 
                 <!-- Search Bar -->
-                <div class="relative flex-1 sm:w-72 md:w-80">
+                <div class="relative flex-1 sm:w-64 md:w-72">
                     <div class="glass rounded-2xl flex items-center px-3 py-1.5 sm:py-2 border border-emerald-400/30">
                         <i class="fa-solid fa-magnifying-glass text-emerald-400 text-xs mr-2 shrink-0"></i>
                         <input type="text" id="place-search-input" data-i18n-placeholder="searchPlaceholder" placeholder="නගරයක්, ස්ථානයක් හෝ Map Link..." 
@@ -114,33 +130,60 @@
                 </div>
             </div>
 
-            <!-- Row 2: Action Buttons + Language Selector -->
-            <div class="flex items-center justify-between sm:justify-end gap-1.5 pointer-events-auto">
-                <!-- Language Switcher Pill -->
-                <div class="glass px-2 py-1.5 rounded-xl sm:rounded-2xl flex items-center gap-1 border border-white/15 shrink-0" title="Language / භාෂාව / மொழி">
-                    <i class="fa-solid fa-globe text-emerald-400 text-xs px-1"></i>
-                    <select id="lang-select" onchange="setLanguage(this.value)" class="bg-transparent text-[11px] sm:text-xs font-bold text-white focus:outline-none cursor-pointer pr-1">
-                        <option value="si" class="bg-slate-900 text-white">සිංහල</option>
-                        <option value="en" class="bg-slate-900 text-white">English</option>
-                        <option value="ta" class="bg-slate-900 text-white">தமிழ்</option>
-                    </select>
-                </div>
-
-                <button onclick="openAIPanel()" class="flex-1 sm:flex-none glass px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 border border-indigo-300/30 text-white font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 shadow-lg transition active:scale-95">
-                    <i class="fa-solid fa-robot"></i>
-                    <span data-i18n="aiBtn">🤖 AI සහායක</span>
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <!-- Row 2: Squad Group Button + AI + SCAN + Locate + Language -->
+            <div class="flex items-center justify-between sm:justify-end gap-1.5 pointer-events-auto overflow-x-auto no-scrollbar">
+                <!-- SQUAD LIVE GROUP BUTTON -->
+                <button onclick="openSquadModal()" id="squad-top-btn" class="glass px-2.5 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 border border-amber-300/40 text-white font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 shadow-lg transition active:scale-95 shrink-0">
+                    <i class="fa-solid fa-users"></i>
+                    <span id="squad-btn-text" data-i18n="squadBtn">👥 කණ්ඩායම</span>
+                    <span id="squad-count-badge" class="hidden px-1.5 py-0.2 rounded-full bg-black/40 text-[10px] font-mono">1</span>
                 </button>
 
-                <button onclick="scanAreaPOIs()" id="scan-btn" class="glass px-3 py-2 rounded-xl sm:rounded-2xl hover:bg-slate-800 text-sky-300 font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+                <button onclick="openAIPanel()" class="glass px-2.5 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 border border-indigo-300/30 text-white font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 shadow-lg transition active:scale-95 shrink-0">
+                    <i class="fa-solid fa-robot"></i>
+                    <span data-i18n="aiBtn">🤖 AI සහායක</span>
+                </button>
+
+                <button onclick="scanAreaPOIs()" id="scan-btn" class="glass px-2.5 py-2 rounded-xl sm:rounded-2xl hover:bg-slate-800 text-sky-300 font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 transition active:scale-95 shrink-0">
                     <i class="fa-solid fa-radar"></i>
                     <span>🌊 SCAN</span>
                 </button>
 
-                <button onclick="locateMe(true)" class="glass px-3 py-2 rounded-xl sm:rounded-2xl hover:bg-slate-800 text-emerald-400 font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+                <button onclick="locateMe(true)" class="glass px-2.5 py-2 rounded-xl sm:rounded-2xl hover:bg-slate-800 text-emerald-400 font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 transition active:scale-95 shrink-0">
                     <i class="fa-solid fa-location-crosshairs"></i>
-                    <span data-i18n="myLocBtn">මම ඉන්න තැන</span>
+                    <span class="hidden md:inline" data-i18n="myLocBtn">මම ඉන්න තැන</span>
                 </button>
+
+                <!-- Language Switcher Pill -->
+                <div class="glass px-2 py-1.5 rounded-xl sm:rounded-2xl flex items-center gap-1 border border-white/15 shrink-0" title="Language / භාෂාව / மொழி">
+                    <i class="fa-solid fa-globe text-emerald-400 text-xs"></i>
+                    <select id="lang-select" onchange="setLanguage(this.value)" class="bg-transparent text-[11px] font-bold text-white focus:outline-none cursor-pointer">
+                        <option value="si" class="bg-slate-900 text-white">සිං</option>
+                        <option value="en" class="bg-slate-900 text-white">EN</option>
+                        <option value="ta" class="bg-slate-900 text-white">தமிழ்</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- SQUAD EMERGENCY ALERT BANNER (SHOWN WHEN ANY ROOM MEMBER TRIGGERS DISTRESS) -->
+            <div id="squad-distress-banner" class="hidden pointer-events-auto bg-gradient-to-r from-red-700 via-rose-600 to-red-700 border-2 border-white/80 rounded-2xl p-3 shadow-[0_0_30px_rgba(239,68,68,0.85)] flex items-center justify-between gap-2 animate-pulse">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-white text-red-600 flex items-center justify-center font-black text-lg shrink-0">
+                        🚨
+                    </div>
+                    <div class="min-w-0">
+                        <div id="distress-banner-title" class="font-black text-xs sm:text-sm text-white truncate">🚨 හදිසි කරදරයක්! (EMERGENCY)</div>
+                        <div id="distress-banner-sub" class="text-[11px] text-red-100 font-semibold truncate">--</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="distress-go-btn" class="px-3 py-2 rounded-xl bg-white text-red-700 hover:bg-red-50 font-black text-xs shadow">
+                        🧭 එතැනට යන්න
+                    </button>
+                    <button onclick="dismissDistressBanner()" class="w-7 h-7 rounded-lg bg-black/30 text-white flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -261,7 +304,13 @@
     </div>
 
     <!-- RIGHT FLOATING ACTION BUTTONS -->
-    <div class="fixed right-2.5 bottom-3 z-[999] flex flex-col gap-1.5">
+    <div class="fixed right-2.5 bottom-3 z-[999] flex flex-col items-end gap-1.5">
+        <!-- ONE-TAP SQUAD DISTRESS RED BUTTON (VISIBLE ONLY WHEN INSIDE A CREATED/JOINED ROOM) -->
+        <button id="squad-float-sos-btn" onclick="toggleMySquadDistress()" class="hidden px-3 py-2.5 rounded-2xl bg-red-600 hover:bg-red-500 border-2 border-white text-white font-black text-xs flex items-center gap-1.5 shadow-[0_0_25px_rgba(239,68,68,0.9)] animate-bounce">
+            <span class="text-sm">🚨</span>
+            <span id="squad-float-sos-text" data-i18n="squadDistressBtn">අනතුරක්!</span>
+        </button>
+
         <button onclick="map.zoomIn()" class="glass w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold hover:bg-slate-800 shadow-lg">+</button>
         <button onclick="map.zoomOut()" class="glass w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold hover:bg-slate-800 shadow-lg">−</button>
         <button onclick="openCompassModal()" class="glass w-10 h-10 rounded-xl flex items-center justify-center text-emerald-400 hover:bg-slate-800 shadow-lg" title="Compass">
@@ -270,10 +319,131 @@
         <button onclick="clearRoute()" class="glass w-10 h-10 rounded-xl flex items-center justify-center text-amber-400 hover:bg-slate-800 shadow-lg" title="Clear Route">
             <i class="fa-solid fa-eraser text-sm"></i>
         </button>
-        <button onclick="triggerSOS()" class="w-10 h-10 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-[11px] flex items-center justify-center shadow-lg animate-pulse">
+        <button onclick="triggerSOS()" class="w-10 h-10 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-[11px] flex items-center justify-center shadow-lg">
             SOS
         </button>
     </div>
+
+    <!-- ===================================================================== -->
+    <!-- SQUAD LIVE GROUP ROOM MODAL (40+ MEMBERS, DISTRESS BEACON, CHAT, CALL) -->
+    <!-- ===================================================================== -->
+    <div id="squad-modal" class="hidden fixed inset-0 z-[2100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="glass w-full max-w-lg rounded-3xl overflow-hidden flex flex-col max-h-[90vh] border border-amber-400/35">
+            <!-- Header -->
+            <div class="p-4 bg-gradient-to-r from-amber-900/70 to-slate-900/95 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/25 border border-amber-400/40 flex items-center justify-center text-amber-300">
+                        <i class="fa-solid fa-users text-base"></i>
+                    </div>
+                    <div>
+                        <h3 data-i18n="squadModalTitle" class="font-extrabold text-sm text-white">Squad Live Map & Comms</h3>
+                        <div id="squad-subtitle" data-i18n="squadSubtitle" class="text-[11px] text-amber-300">40+ දෙනෙකුට වුවද එකම සිතියමේ සජීවීව යා හැක</div>
+                    </div>
+                </div>
+                <button onclick="closeSquadModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- VIEW 1: CREATE OR JOIN SQUAD ROOM -->
+            <div id="squad-lobby-view" class="p-5 space-y-4 overflow-y-auto">
+                <div>
+                    <label data-i18n="yourNameLabel" class="block text-xs font-bold text-slate-300 mb-1.5">ඔබේ නම (Your Name)</label>
+                    <input type="text" id="squad-user-name" data-i18n-placeholder="yourNamePlaceholder" placeholder="උදා: Kasun, Pramod, Nimal..." class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                </div>
+
+                <!-- Create New Group -->
+                <div class="bg-slate-900/70 p-4 rounded-2xl border border-emerald-500/30 space-y-2.5">
+                    <div data-i18n="createRoomTitle" class="text-xs font-extrabold text-emerald-400">✨ අලුත් කණ්ඩායමක් අරඹන්න (Create New Room)</div>
+                    <p data-i18n="createRoomDesc" class="text-[11px] text-slate-300">ඔබේ කණ්ඩායමට පමණක් වෙන්වූ අද්විතීය Code එකක් සහ Invite Link එකක් ලැබේ.</p>
+                    <button onclick="createSquadRoom()" data-i18n="createRoomBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg">
+                        🚀 කණ්ඩායම සාදන්න (Create Squad)
+                    </button>
+                </div>
+
+                <!-- Join Existing Group -->
+                <div class="bg-slate-900/70 p-4 rounded-2xl border border-amber-500/30 space-y-2.5">
+                    <div data-i18n="joinRoomTitle" class="text-xs font-extrabold text-amber-400">🔗 පවතින කණ්ඩායමකට එක්වන්න (Join Room)</div>
+                    <div class="flex gap-2">
+                        <input type="text" id="squad-room-input" maxlength="8" data-i18n-placeholder="roomCodePlaceholder" placeholder="Room Code (උදා: TR8492)" class="flex-1 bg-slate-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white uppercase font-mono focus:outline-none focus:border-amber-400">
+                        <button onclick="joinSquadRoom()" data-i18n="joinRoomBtn" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shrink-0">
+                            Join වෙන්න
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 2: ACTIVE SQUAD ROOM (ONLY VISIBLE AFTER JOINING/CREATING ROOM) -->
+            <div id="squad-active-view" class="hidden flex-1 flex flex-col overflow-hidden">
+                <!-- ONE-TAP RED DISTRESS BUTTON INSIDE ROOM -->
+                <div class="p-3 bg-red-950/60 border-b border-red-500/40">
+                    <button onclick="toggleMySquadDistress()" id="squad-modal-sos-btn" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 border-2 border-red-300/70 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.6)] transition active:scale-95">
+                        <span class="text-base">🚨</span>
+                        <span id="squad-modal-sos-text" data-i18n="squadDistressFullBtn">හදිසි කරදරයක් / තුවාලයක්! (ONE-TAP SOS ALERT)</span>
+                    </button>
+                </div>
+
+                <!-- Room Code & Share Bar -->
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] text-slate-400 uppercase">Room Code:</span>
+                        <span id="active-room-code" class="ml-1 font-mono font-black text-sm text-amber-400 tracking-wider">------</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="shareSquadInvite()" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] flex items-center gap-1">
+                            <i class="fa-solid fa-share-nodes"></i> <span data-i18n="shareLinkBtn">Link යවන්න</span>
+                        </button>
+                        <button onclick="toggleSquadVoiceCall()" id="squad-call-btn" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1">
+                            <i class="fa-solid fa-phone-volume"></i> <span id="squad-call-label" data-i18n="startCallBtn">Group Call</span>
+                        </button>
+                        <button onclick="leaveSquadRoom()" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-rose-600 text-white font-bold text-[11px]" title="Leave Room">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Voice Call Banner -->
+                <div id="voice-call-banner" class="hidden px-4 py-2 bg-emerald-950/90 border-b border-emerald-500/40 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2 text-emerald-300 font-bold">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span data-i18n="voiceActiveText">🎙️ Group Voice Call සක්‍රීයයි</span>
+                    </div>
+                    <button onclick="toggleMuteMic()" id="mute-mic-btn" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[11px]">
+                        <i class="fa-solid fa-microphone"></i> Mute
+                    </button>
+                </div>
+
+                <!-- Tabs: Members vs Group Chat -->
+                <div class="grid grid-cols-2 border-b border-white/10 text-xs font-bold">
+                    <button onclick="switchSquadTab('members')" id="tab-squad-members" class="py-2.5 bg-amber-500/15 text-amber-300 border-b-2 border-amber-400">
+                        <i class="fa-solid fa-location-dot mr-1"></i> <span data-i18n="membersTab">සාමාජිකයින්</span> (<span id="tab-member-count">1</span>)
+                    </button>
+                    <button onclick="switchSquadTab('chat')" id="tab-squad-chat" class="py-2.5 text-slate-400 hover:text-white">
+                        <i class="fa-solid fa-comments mr-1"></i> <span data-i18n="chatTab">Group Chat</span>
+                    </button>
+                </div>
+
+                <!-- Tab 1: Live Members List -->
+                <div id="squad-members-panel" class="flex-1 p-3 overflow-y-auto space-y-2 text-xs"></div>
+
+                <!-- Tab 2: Group Chat Panel -->
+                <div id="squad-chat-panel" class="hidden flex-1 flex flex-col overflow-hidden">
+                    <div id="squad-chat-messages" class="flex-1 p-3 overflow-y-auto space-y-2 text-xs"></div>
+                    <div class="p-2.5 bg-slate-950/90 border-t border-white/10 flex items-center gap-1.5">
+                        <button onclick="sendMyLocationPing()" class="px-2.5 py-2 rounded-xl bg-amber-600/80 hover:bg-amber-500 text-white font-bold text-xs shrink-0" title="Send Live Location">
+                            <i class="fa-solid fa-location-dot"></i>
+                        </button>
+                        <input type="text" id="squad-chat-input" data-i18n-placeholder="squadChatPlaceholder" placeholder="කණ්ඩායමට පණිවිඩයක් ලියන්න..." class="flex-1 bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" onkeypress="if(event.key==='Enter') sendSquadMessage()">
+                        <button onclick="sendSquadMessage()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="squad-audio-streams" class="hidden"></div>
 
     <!-- LIVE WEATHER DETAILS MODAL -->
     <div id="weather-modal" class="hidden fixed inset-0 z-[2000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -408,6 +578,7 @@
             si: {
                 searchPlaceholder: "නගරයක්, ස්ථානයක් හෝ Map Link...",
                 searchBtn: "සොයන්න",
+                squadBtn: "👥 කණ්ඩායම",
                 aiBtn: "🤖 AI සහායක",
                 myLocBtn: "මම ඉන්න තැන",
                 controlsTitle: "පාලන පුවරුව (Controls)",
@@ -460,11 +631,38 @@
                 alertNotFound: "ස්ථානය හමු නොවීය. නගරයේ නම ඉංග්‍රීසියෙන් ටයිප් කර බලන්න (උදා: Badulla Bus Stand).",
                 alertSavedTrack: "✅ ගමන් මාර්ගය Save කරන ලදී!",
                 alertNoBacktrack: "ආපසු යාමට ගමන් මාර්ගයක් තවම සටහන් වී නැත.",
-                sosPrefix: "🚨 SOS EMERGENCY! මගේ ස්ථානය:"
+                sosPrefix: "🚨 SOS EMERGENCY! මගේ ස්ථානය:",
+                squadModalTitle: "Squad Live Map & Comms",
+                squadSubtitle: "40+ දෙනෙකුට වුවද එකම සිතියමේ සජීවීව යා හැක",
+                yourNameLabel: "ඔබේ නම (Your Name)",
+                yourNamePlaceholder: "උදා: Kasun, Pramod, Nimal...",
+                createRoomTitle: "✨ අලුත් කණ්ඩායමක් අරඹන්න (Create New Room)",
+                createRoomDesc: "ඔබේ කණ්ඩායමට පමණක් වෙන්වූ අද්විතීය Code එකක් සහ Invite Link එකක් ලැබේ.",
+                createRoomBtn: "🚀 කණ්ඩායම සාදන්න (Create Squad)",
+                joinRoomTitle: "🔗 පවතින කණ්ඩායමකට එක්වන්න (Join Room)",
+                roomCodePlaceholder: "Room Code (උදා: TR8492)",
+                joinRoomBtn: "Join වෙන්න",
+                shareLinkBtn: "Link යවන්න",
+                startCallBtn: "Group Call",
+                endCallBtn: "End Call",
+                voiceActiveText: "🎙️ Group Voice Call සක්‍රීයයි",
+                membersTab: "සාමාජිකයින්",
+                chatTab: "Group Chat",
+                squadChatPlaceholder: "කණ්ඩායමට පණිවිඩයක් ලියන්න...",
+                enterNameAlert: "කරුණාකර පළමුව ඔබේ නම ඇතුළත් කරන්න!",
+                enterCodeAlert: "කරුණාකර නිවැරදි Room Code එක ඇතුළත් කරන්න!",
+                navToMemberBtn: "🧭 මෙයා ඉන්න තැනට යන්න",
+                squadDistressBtn: "අනතුරක්!",
+                squadDistressCancelShort: "ආරක්ෂිතයි",
+                squadDistressFullBtn: "හදිසි කරදරයක් / තුවාලයක්! (ONE-TAP SOS ALERT)",
+                squadDistressCancelFull: "✅ මම දැන් ආරක්ෂිතයි (Cancel Distress Alert)",
+                distressMapTag: "🚨 කරදරයක්!",
+                distressAlertTitle: "🚨 හදිසි කරදරයක් / තුවාලයක්!"
             },
             en: {
                 searchPlaceholder: "Search town, place or Map Link...",
                 searchBtn: "Search",
+                squadBtn: "👥 Squad",
                 aiBtn: "🤖 AI Assistant",
                 myLocBtn: "My Location",
                 controlsTitle: "Control Panel",
@@ -517,11 +715,38 @@
                 alertNotFound: "Location not found. Try typing the town or landmark name clearly (e.g., Badulla Bus Stand).",
                 alertSavedTrack: "✅ Track saved successfully!",
                 alertNoBacktrack: "No recorded path yet to backtrack.",
-                sosPrefix: "🚨 SOS EMERGENCY! My location:"
+                sosPrefix: "🚨 SOS EMERGENCY! My location:",
+                squadModalTitle: "Squad Live Map & Comms",
+                squadSubtitle: "Track 40+ members live on one isolated map room",
+                yourNameLabel: "Your Name",
+                yourNamePlaceholder: "e.g., Kasun, Pramod, Nimal...",
+                createRoomTitle: "✨ Create New Squad Room",
+                createRoomDesc: "Generates an isolated Room Code & Invite Link exclusively for your group.",
+                createRoomBtn: "🚀 Create Squad Room",
+                joinRoomTitle: "🔗 Join Existing Squad Room",
+                roomCodePlaceholder: "Room Code (e.g. TR8492)",
+                joinRoomBtn: "Join",
+                shareLinkBtn: "Share Link",
+                startCallBtn: "Group Call",
+                endCallBtn: "End Call",
+                voiceActiveText: "🎙️ Group Voice Call Active",
+                membersTab: "Members",
+                chatTab: "Group Chat",
+                squadChatPlaceholder: "Message your squad...",
+                enterNameAlert: "Please enter your name first!",
+                enterCodeAlert: "Please enter a valid Room Code!",
+                navToMemberBtn: "🧭 Navigate to Member",
+                squadDistressBtn: "SOS ALERT!",
+                squadDistressCancelShort: "I'm Safe",
+                squadDistressFullBtn: "EMERGENCY / INJURED! (ONE-TAP SOS ALERT)",
+                squadDistressCancelFull: "✅ I'm Safe Now (Cancel Distress Alert)",
+                distressMapTag: "🚨 EMERGENCY!",
+                distressAlertTitle: "🚨 MEMBER IN DISTRESS!"
             },
             ta: {
                 searchPlaceholder: "நகரம், இடம் அல்லது Map Link தேடுக...",
                 searchBtn: "தேடு",
+                squadBtn: "👥 குழு",
                 aiBtn: "🤖 AI உதவியாளர்",
                 myLocBtn: "என் இடம்",
                 controlsTitle: "கட்டுப்பாட்டுப் பலகை",
@@ -574,7 +799,33 @@
                 alertNotFound: "இடம் கிடைக்கவில்லை. நகரத்தின் பெயரை ஆங்கிலத்தில் தட்டச்சு செய்து பார்க்கவும் (உதா: Badulla Bus Stand).",
                 alertSavedTrack: "✅ பயணப் பாதை வெற்றிகரமாக சேமிக்கப்பட்டது!",
                 alertNoBacktrack: "திரும்பிச் செல்ல பதிவுசெய்யப்பட்ட பாதை இன்னும் இல்லை.",
-                sosPrefix: "🚨 SOS அவசர உதவி! எனது இருப்பிடம்:"
+                sosPrefix: "🚨 SOS அவசர உதவி! எனது இருப்பிடம்:",
+                squadModalTitle: "Squad Live Map & Comms",
+                squadSubtitle: "40+ உறுப்பினர்கள் ஒரே வரைபடத்தில் நேரடியாக பயணிக்கலாம்",
+                yourNameLabel: "உங்கள் பெயர் (Your Name)",
+                yourNamePlaceholder: "உதா: Kasun, Pramod, Nimal...",
+                createRoomTitle: "✨ புதிய குழுவை உருவாக்கு (Create Room)",
+                createRoomDesc: "உங்கள் குழுவிற்கு மட்டுமே உரிய Room Code மற்றும் Invite Link கிடைக்கும்.",
+                createRoomBtn: "🚀 குழுவை உருவாக்கு (Create Squad)",
+                joinRoomTitle: "🔗 இருக்கும் குழுவில் சேரவும் (Join Room)",
+                roomCodePlaceholder: "Room Code (உதா: TR8492)",
+                joinRoomBtn: "சேரவும்",
+                shareLinkBtn: "Link பகிர்",
+                startCallBtn: "Group Call",
+                endCallBtn: "End Call",
+                voiceActiveText: "🎙️ Group Voice Call செயலில் உள்ளது",
+                membersTab: "உறுப்பினர்கள்",
+                chatTab: "Group Chat",
+                squadChatPlaceholder: "குழுவிற்கு செய்தி அனுப்பு...",
+                enterNameAlert: "முதலில் உங்கள் பெயரை உள்ளிடவும்!",
+                enterCodeAlert: "சரியான Room Code-ஐ உள்ளிடவும்!",
+                navToMemberBtn: "🧭 இவர் இருக்கும் இடத்திற்கு செல்",
+                squadDistressBtn: "ஆபத்து!",
+                squadDistressCancelShort: "பாதுகாப்பு",
+                squadDistressFullBtn: "அவசர ஆபத்து / காயம்! (ONE-TAP SOS ALERT)",
+                squadDistressCancelFull: "✅ நான் இப்போது பாதுகாப்பாக இருக்கிறேன் (Cancel Alert)",
+                distressMapTag: "🚨 ஆபத்து!",
+                distressAlertTitle: "🚨 உறுப்பினர் ஆபத்தில் உள்ளார்!"
             }
         };
 
@@ -609,6 +860,8 @@
             }
             if (typeof syncPanelUI === 'function') syncPanelUI();
             if (typeof renderMultiStops === 'function') renderMultiStops();
+            if (typeof syncDistressButtonsUI === 'function') syncDistressButtonsUI();
+            if (typeof renderSquadMembers === 'function' && activeRoomCode) renderSquadMembers();
         }
 
         const AI_PROXY_URL = "https://pramod.maduthisarapramod.workers.dev/";
@@ -652,6 +905,509 @@
 
         const userIcon = L.divIcon({ className: '', html: "<div class='gps-pulse'></div>", iconSize: [22, 22], iconAnchor: [11, 11] });
         const userMarker = L.marker([userLat, userLng], { icon: userIcon }).addTo(map).bindPopup(`<b>${t('youAreHere')}</b>`);
+
+        // ==========================================
+        // SQUAD LIVE MULTI-USER ROOMS + ONE-TAP DISTRESS BEACON
+        // ==========================================
+        let mqttClient = null;
+        let activeRoomCode = null;
+        let myMemberId = localStorage.getItem('tg_member_id') || ('TG_' + Math.random().toString(36).substring(2, 9));
+        localStorage.setItem('tg_member_id', myMemberId);
+        let myMemberName = localStorage.getItem('tg_member_name') || '';
+        let myDistressActive = false;
+        let squadMembers = {}; 
+        let squadMarkers = {}; 
+        let squadBroadcastTimer = null;
+        let alertedDistressIds = {};
+
+        let peerInstance = null;
+        let localAudioStream = null;
+        let activeVoiceCalls = {};
+        let isVoiceCallActive = false;
+        let isMicMuted = false;
+
+        const MEMBER_COLORS = ['#f59e0b', '#38bdf8', '#ec4899', '#a855f7', '#f97316', '#14b8a6', '#eab308', '#6366f1'];
+        function getMemberColor(id) {
+            let hash = 0;
+            for (let i = 0; i < id.length; i++) hash = id.charCodeAt(i) + ((hash << 5) - hash);
+            return MEMBER_COLORS[Math.abs(hash) % MEMBER_COLORS.length];
+        }
+
+        function playDistressBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.45);
+                gain.gain.setValueAtTime(0.25, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.45);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.45);
+            } catch (e) {}
+        }
+
+        (function checkInviteURL() {
+            const params = new URLSearchParams(window.location.search);
+            const roomParam = params.get('room');
+            if (roomParam) {
+                document.getElementById('squad-room-input').value = roomParam.toUpperCase();
+                if (myMemberName) {
+                    document.getElementById('squad-user-name').value = myMemberName;
+                    setTimeout(() => connectToSquadRoom(roomParam.toUpperCase()), 800);
+                } else {
+                    setTimeout(() => openSquadModal(), 600);
+                }
+            } else if (myMemberName) {
+                document.getElementById('squad-user-name').value = myMemberName;
+            }
+        })();
+
+        function openSquadModal() {
+            document.getElementById('squad-modal').classList.remove('hidden');
+            if (activeRoomCode) {
+                document.getElementById('squad-lobby-view').classList.add('hidden');
+                document.getElementById('squad-active-view').classList.remove('hidden');
+                renderSquadMembers();
+            } else {
+                document.getElementById('squad-lobby-view').classList.remove('hidden');
+                document.getElementById('squad-active-view').classList.add('hidden');
+            }
+        }
+        function closeSquadModal() { document.getElementById('squad-modal').classList.add('hidden'); }
+
+        function createSquadRoom() {
+            const nameInput = document.getElementById('squad-user-name').value.trim();
+            if (!nameInput) return alert(t('enterNameAlert'));
+            myMemberName = nameInput;
+            localStorage.setItem('tg_member_name', myMemberName);
+            const randomCode = 'TG' + Math.floor(1000 + Math.random() * 9000);
+            connectToSquadRoom(randomCode);
+        }
+
+        function joinSquadRoom() {
+            const nameInput = document.getElementById('squad-user-name').value.trim();
+            const codeInput = document.getElementById('squad-room-input').value.trim().toUpperCase();
+            if (!nameInput) return alert(t('enterNameAlert'));
+            if (codeInput.length < 4) return alert(t('enterCodeAlert'));
+            myMemberName = nameInput;
+            localStorage.setItem('tg_member_name', myMemberName);
+            connectToSquadRoom(codeInput);
+        }
+
+        function connectToSquadRoom(roomCode) {
+            if (mqttClient) { try { mqttClient.end(); } catch (e) {} }
+            activeRoomCode = roomCode;
+            myDistressActive = false;
+            alertedDistressIds = {};
+            squadMembers = {};
+            Object.values(squadMarkers).forEach(m => map.removeLayer(m));
+            squadMarkers = {};
+
+            squadMembers[myMemberId] = {
+                id: myMemberId, name: myMemberName, lat: userLat, lng: userLng, distress: false, updatedAt: Date.now(), color: '#10b981'
+            };
+
+            const topicBase = `trailguard_lk_pro_v2/squad_${roomCode}`;
+            mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+                clientId: 'tg_' + myMemberId + '_' + Math.floor(Math.random() * 1000),
+                clean: true,
+                reconnectPeriod: 3000
+            });
+
+            mqttClient.on('connect', () => {
+                mqttClient.subscribe(`${topicBase}/loc`);
+                mqttClient.subscribe(`${topicBase}/chat`);
+                mqttClient.subscribe(`${topicBase}/call`);
+                broadcastMySquadLocation();
+            });
+
+            mqttClient.on('message', (topic, message) => {
+                try {
+                    const payload = JSON.parse(message.toString());
+                    if (topic.endsWith('/loc')) {
+                        if (payload.leave && payload.id !== myMemberId) {
+                            delete squadMembers[payload.id];
+                            delete alertedDistressIds[payload.id];
+                            if (squadMarkers[payload.id]) { map.removeLayer(squadMarkers[payload.id]); delete squadMarkers[payload.id]; }
+                            renderSquadMembers();
+                            checkAnySquadDistress();
+                            return;
+                        }
+                        const isDistress = Boolean(payload.distress);
+                        squadMembers[payload.id] = {
+                            ...payload,
+                            distress: isDistress,
+                            updatedAt: Date.now(),
+                            color: isDistress ? '#ef4444' : (payload.id === myMemberId ? '#10b981' : getMemberColor(payload.id))
+                        };
+                        updateSquadMapMarker(squadMembers[payload.id]);
+                        renderSquadMembers();
+                        checkAnySquadDistress();
+                    } else if (topic.endsWith('/chat')) {
+                        appendSquadChatMessage(payload);
+                    } else if (topic.endsWith('/call')) {
+                        handleSquadCallSignal(payload);
+                    }
+                } catch (e) {}
+            });
+
+            clearInterval(squadBroadcastTimer);
+            squadBroadcastTimer = setInterval(broadcastMySquadLocation, 3000);
+
+            document.getElementById('active-room-code').innerText = roomCode;
+            document.getElementById('squad-lobby-view').classList.add('hidden');
+            document.getElementById('squad-active-view').classList.remove('hidden');
+            document.getElementById('squad-btn-text').innerText = roomCode;
+            document.getElementById('squad-count-badge').classList.remove('hidden');
+            
+            // Show One-Tap Red Distress Button ONLY when inside a room
+            document.getElementById('squad-float-sos-btn').classList.remove('hidden');
+            syncDistressButtonsUI();
+            renderSquadMembers();
+        }
+
+        function toggleMySquadDistress() {
+            if (!activeRoomCode) return;
+            myDistressActive = !myDistressActive;
+            syncDistressButtonsUI();
+            broadcastMySquadLocation();
+
+            // Also post automatic system message to Squad Chat
+            if (mqttClient && mqttClient.connected) {
+                const msgText = myDistressActive
+                    ? `🚨🚨 ${t('distressAlertTitle')} — ${myMemberName} (${userLat.toFixed(5)}, ${userLng.toFixed(5)})`
+                    : `✅ ${myMemberName} — Safe / Alert Cancelled`;
+                mqttClient.publish(`trailguard_lk_pro_v2/squad_${activeRoomCode}/chat`, JSON.stringify({
+                    id: myMemberId,
+                    name: myMemberName,
+                    text: msgText,
+                    lat: myDistressActive ? userLat : null,
+                    lng: myDistressActive ? userLng : null,
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                }));
+            }
+        }
+
+        function syncDistressButtonsUI() {
+            const floatBtn = document.getElementById('squad-float-sos-btn');
+            const floatTxt = document.getElementById('squad-float-sos-text');
+            const modalBtn = document.getElementById('squad-modal-sos-btn');
+            const modalTxt = document.getElementById('squad-modal-sos-text');
+
+            if (myDistressActive) {
+                floatBtn.className = "px-3 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 border-2 border-white text-white font-black text-xs flex items-center gap-1.5 shadow-lg";
+                floatTxt.innerText = t('squadDistressCancelShort');
+                modalBtn.className = "w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 border-2 border-emerald-300 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition";
+                modalTxt.innerText = t('squadDistressCancelFull');
+                userMarker.setIcon(L.divIcon({ className: '', html: "<div class='sos-beacon-ring'></div>", iconSize: [26, 26], iconAnchor: [13, 13] }));
+            } else {
+                floatBtn.className = `${activeRoomCode ? '' : 'hidden'} px-3 py-2.5 rounded-2xl bg-red-600 hover:bg-red-500 border-2 border-white text-white font-black text-xs flex items-center gap-1.5 shadow-[0_0_25px_rgba(239,68,68,0.9)] animate-bounce`;
+                floatTxt.innerText = t('squadDistressBtn');
+                modalBtn.className = "w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 border-2 border-red-300/70 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.6)] transition active:scale-95";
+                modalTxt.innerText = t('squadDistressFullBtn');
+                userMarker.setIcon(userIcon);
+            }
+        }
+
+        function checkAnySquadDistress() {
+            const distressedMembers = Object.values(squadMembers).filter(m => m.id !== myMemberId && m.distress);
+            const banner = document.getElementById('squad-distress-banner');
+
+            if (distressedMembers.length === 0) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            const target = distressedMembers[0];
+            const dist = calcDistance(userLat, userLng, target.lat, target.lng);
+            const distStr = dist >= 1000 ? `${(dist/1000).toFixed(2)} km` : `${Math.round(dist)} m`;
+
+            document.getElementById('distress-banner-title').innerText = `${t('distressAlertTitle')} — ${target.name}`;
+            document.getElementById('distress-banner-sub').innerText = `${target.name} (${distStr}) • ${target.lat.toFixed(5)}, ${target.lng.toFixed(5)}`;
+            document.getElementById('distress-go-btn').onclick = () => navigateToMember(target.id);
+            banner.classList.remove('hidden');
+
+            if (!alertedDistressIds[target.id]) {
+                alertedDistressIds[target.id] = true;
+                playDistressBeep();
+                map.flyTo([target.lat, target.lng], 16);
+                if (squadMarkers[target.id]) squadMarkers[target.id].openPopup();
+            }
+        }
+
+        function dismissDistressBanner() {
+            document.getElementById('squad-distress-banner').classList.add('hidden');
+        }
+
+        function broadcastMySquadLocation() {
+            if (!mqttClient || !mqttClient.connected || !activeRoomCode) return;
+            squadMembers[myMemberId] = {
+                id: myMemberId, name: myMemberName, lat: userLat, lng: userLng, distress: myDistressActive, updatedAt: Date.now(), color: myDistressActive ? '#ef4444' : '#10b981'
+            };
+            const topic = `trailguard_lk_pro_v2/squad_${activeRoomCode}/loc`;
+            mqttClient.publish(topic, JSON.stringify({
+                id: myMemberId, name: myMemberName, lat: userLat, lng: userLng, distress: myDistressActive
+            }));
+            renderSquadMembers();
+        }
+
+        function updateSquadMapMarker(member) {
+            if (member.id === myMemberId) return;
+            const isSOS = Boolean(member.distress);
+            const badgeBg = isSOS ? '#dc2626' : member.color;
+            const badgeLabel = isSOS ? `${t('distressMapTag')} ${member.name}` : member.name;
+            const dotHtml = isSOS
+                ? `<div class="sos-beacon-ring" style="margin-top:3px;"></div>`
+                : `<div style="width:14px;height:14px;border-radius:50%;background:${member.color};border:2.5px solid #fff;margin-top:2px;box-shadow:0 0 10px ${member.color};"></div>`;
+
+            const iconHtml = `
+                <div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-16px);">
+                    <div style="background:${badgeBg};color:#fff;font-weight:900;font-size:10px;padding:3px 8px;border-radius:99px;border:2px solid #fff;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.75);">
+                        ${badgeLabel}
+                    </div>
+                    ${dotHtml}
+                </div>`;
+            const customIcon = L.divIcon({ className: '', html: iconHtml, iconSize: [120, 42], iconAnchor: [60, 32] });
+
+            if (squadMarkers[member.id]) {
+                squadMarkers[member.id].setLatLng([member.lat, member.lng]);
+                squadMarkers[member.id].setIcon(customIcon);
+            } else {
+                squadMarkers[member.id] = L.marker([member.lat, member.lng], { icon: customIcon }).addTo(map);
+            }
+            squadMarkers[member.id].bindPopup(`
+                <b>${isSOS ? '🚨 ' + t('distressAlertTitle') + '<br>' : '👤 '}${member.name}</b><br>
+                <button onclick="navigateToMember('${member.id}')" class="mt-1.5 px-2.5 py-1 ${isSOS ? 'bg-red-600' : 'bg-amber-600'} text-white rounded text-xs font-bold">${t('navToMemberBtn')}</button>
+            `);
+        }
+
+        function renderSquadMembers() {
+            const now = Date.now();
+            Object.keys(squadMembers).forEach(id => {
+                if (id !== myMemberId && now - squadMembers[id].updatedAt > 120000) {
+                    delete squadMembers[id];
+                    delete alertedDistressIds[id];
+                    if (squadMarkers[id]) { map.removeLayer(squadMarkers[id]); delete squadMarkers[id]; }
+                }
+            });
+
+            // Sort distressed members to the very top
+            const list = Object.values(squadMembers).sort((a, b) => (b.distress ? 1 : 0) - (a.distress ? 1 : 0));
+            document.getElementById('squad-count-badge').innerText = list.length;
+            document.getElementById('tab-member-count').innerText = list.length;
+
+            const panel = document.getElementById('squad-members-panel');
+            panel.innerHTML = list.map(m => {
+                const isMe = m.id === myMemberId;
+                const isSOS = Boolean(m.distress);
+                const dist = isMe ? 0 : calcDistance(userLat, userLng, m.lat, m.lng);
+                const distText = isMe ? 'You (ඔබ)' : (dist >= 1000 ? `${(dist/1000).toFixed(2)} km` : `${Math.round(dist)} m`);
+                return `
+                    <div class="p-2.5 rounded-2xl ${isSOS ? 'bg-red-950/90 border-2 border-red-500 animate-pulse' : 'bg-slate-900/85 border border-white/10'} flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center font-black text-white text-xs shrink-0" style="background:${isSOS ? '#dc2626' : m.color}">
+                                ${isSOS ? '🚨' : m.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="font-bold text-white truncate">
+                                    ${m.name} ${isSOS ? `<span class="text-[10px] bg-red-600 text-white px-1.5 py-0.5 rounded ml-1 font-black">${t('distressMapTag')}</span>` : ''} ${isMe ? '<span class="text-[10px] text-emerald-400">(Me)</span>' : ''}
+                                </div>
+                                <div class="text-[10px] text-slate-300 font-mono">${distText}</div>
+                            </div>
+                        </div>
+                        ${!isMe ? `
+                        <button onclick="navigateToMember('${m.id}')" class="px-2.5 py-1.5 rounded-xl ${isSOS ? 'bg-red-600 hover:bg-red-500' : 'bg-amber-600 hover:bg-amber-500'} text-white font-bold text-[11px] shrink-0">
+                            <i class="fa-solid fa-route mr-1"></i> පාර
+                        </button>` : `<span class="text-[10px] text-emerald-400 font-bold px-2">LIVE</span>`}
+                    </div>`;
+            }).join('');
+        }
+
+        function navigateToMember(id) {
+            const m = squadMembers[id];
+            if (!m) return;
+            closeSquadModal();
+            map.flyTo([m.lat, m.lng], 16);
+            const label = m.distress ? `${t('distressMapTag')} ${m.name}` : `👤 ${m.name}`;
+            selectDestination(m.lat, m.lng, label);
+            navigateToSelected();
+        }
+
+        function leaveSquadRoom() {
+            if (mqttClient && activeRoomCode) {
+                mqttClient.publish(`trailguard_lk_pro_v2/squad_${activeRoomCode}/loc`, JSON.stringify({ id: myMemberId, leave: true }));
+                mqttClient.end();
+            }
+            if (isVoiceCallActive) stopSquadVoiceCall();
+            clearInterval(squadBroadcastTimer);
+            activeRoomCode = null;
+            myDistressActive = false;
+            alertedDistressIds = {};
+            squadMembers = {};
+            Object.values(squadMarkers).forEach(m => map.removeLayer(m));
+            squadMarkers = {};
+            
+            // Hide One-Tap Distress Button & Banner when leaving room
+            document.getElementById('squad-float-sos-btn').classList.add('hidden');
+            document.getElementById('squad-distress-banner').classList.add('hidden');
+            userMarker.setIcon(userIcon);
+
+            document.getElementById('squad-btn-text').innerText = t('squadBtn');
+            document.getElementById('squad-count-badge').classList.add('hidden');
+            document.getElementById('squad-active-view').classList.add('hidden');
+            document.getElementById('squad-lobby-view').classList.remove('hidden');
+        }
+
+        function shareSquadInvite() {
+            if (!activeRoomCode) return;
+            const url = `${window.location.origin}${window.location.pathname}?room=${activeRoomCode}`;
+            const shareText = `🧭 TrailGuard AI Pro — අපේ කණ්ඩායමේ Live Map එකට එක්වන්න!\nRoom Code: ${activeRoomCode}\nLink: ${url}`;
+            if (navigator.share) {
+                navigator.share({ title: 'Join TrailGuard Squad', text: shareText, url });
+            } else {
+                navigator.clipboard.writeText(shareText);
+                alert("✅ Invite Link & Room Code Copy විය! WhatsApp Group එකට Paste කරන්න:\n\n" + shareText);
+            }
+        }
+
+        // Squad Chat Functions
+        function switchSquadTab(tab) {
+            const mPanel = document.getElementById('squad-members-panel');
+            const cPanel = document.getElementById('squad-chat-panel');
+            const mTab = document.getElementById('tab-squad-members');
+            const cTab = document.getElementById('tab-squad-chat');
+            if (tab === 'members') {
+                mPanel.classList.remove('hidden');
+                cPanel.classList.add('hidden');
+                mTab.className = "py-2.5 bg-amber-500/15 text-amber-300 border-b-2 border-amber-400";
+                cTab.className = "py-2.5 text-slate-400 hover:text-white";
+            } else {
+                mPanel.classList.add('hidden');
+                cPanel.classList.remove('hidden');
+                cTab.className = "py-2.5 bg-amber-500/15 text-amber-300 border-b-2 border-amber-400";
+                mTab.className = "py-2.5 text-slate-400 hover:text-white";
+            }
+        }
+
+        function sendSquadMessage() {
+            const input = document.getElementById('squad-chat-input');
+            const msg = input.value.trim();
+            if (!msg || !mqttClient || !activeRoomCode) return;
+            const payload = { id: myMemberId, name: myMemberName, text: msg, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) };
+            mqttClient.publish(`trailguard_lk_pro_v2/squad_${activeRoomCode}/chat`, JSON.stringify(payload));
+            input.value = "";
+        }
+
+        function sendMyLocationPing() {
+            if (!mqttClient || !activeRoomCode) return;
+            const payload = {
+                id: myMemberId, name: myMemberName,
+                text: `📍 Live Location: ${userLat.toFixed(5)}, ${userLng.toFixed(5)}`,
+                lat: userLat, lng: userLng,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+            mqttClient.publish(`trailguard_lk_pro_v2/squad_${activeRoomCode}/chat`, JSON.stringify(payload));
+        }
+
+        function appendSquadChatMessage(msg) {
+            const box = document.getElementById('squad-chat-messages');
+            const isMe = msg.id === myMemberId;
+            const isEmergencyMsg = msg.text && msg.text.includes('🚨');
+            const locBtn = msg.lat ? `<button onclick="goToAILocation(${msg.lat}, ${msg.lng}, '📍 ${msg.name}')" class="mt-1.5 w-full py-1 rounded-lg ${isEmergencyMsg ? 'bg-red-600' : 'bg-emerald-600'} text-white font-bold text-[10px]">${t('showRouteBtn')}</button>` : '';
+            box.innerHTML += `
+                <div class="p-2.5 rounded-2xl ${isEmergencyMsg ? 'bg-red-950/90 border border-red-500' : (isMe ? 'bg-amber-600/30 border border-amber-400/30 ml-8' : 'bg-slate-800/90 border border-white/10 mr-8')}">
+                    <div class="flex justify-between text-[10px] text-slate-400 mb-0.5">
+                        <span class="font-bold ${isEmergencyMsg ? 'text-red-300' : 'text-amber-300'}">${msg.name}</span>
+                        <span>${msg.time || ''}</span>
+                    </div>
+                    <div class="text-white break-words">${msg.text}</div>
+                    ${locBtn}
+                </div>`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // Squad Live Group Voice Call
+        async function toggleSquadVoiceCall() {
+            if (isVoiceCallActive) {
+                stopSquadVoiceCall();
+            } else {
+                await startSquadVoiceCall();
+            }
+        }
+
+        async function startSquadVoiceCall() {
+            if (!activeRoomCode) return;
+            try {
+                localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            } catch (e) {
+                return alert("Mic අවසරය (Microphone Permission) ලබා දෙන්න.");
+            }
+
+            isVoiceCallActive = true;
+            const peerId = `tg_${activeRoomCode}_${myMemberId}`;
+            peerInstance = new Peer(peerId);
+
+            peerInstance.on('open', () => {
+                mqttClient.publish(`trailguard_lk_pro_v2/squad_${activeRoomCode}/call`, JSON.stringify({
+                    type: 'join_voice', peerId, name: myMemberName
+                }));
+            });
+
+            peerInstance.on('call', incomingCall => {
+                incomingCall.answer(localAudioStream);
+                incomingCall.on('stream', remoteStream => attachRemoteAudio(incomingCall.peer, remoteStream));
+            });
+
+            document.getElementById('voice-call-banner').classList.remove('hidden');
+            const btn = document.getElementById('squad-call-btn');
+            btn.className = "px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] flex items-center gap-1 animate-pulse";
+            document.getElementById('squad-call-label').innerText = t('endCallBtn');
+        }
+
+        function handleSquadCallSignal(sig) {
+            if (!isVoiceCallActive || !peerInstance || !localAudioStream) return;
+            const myPeerId = `tg_${activeRoomCode}_${myMemberId}`;
+            if (sig.type === 'join_voice' && sig.peerId !== myPeerId && !activeVoiceCalls[sig.peerId]) {
+                const call = peerInstance.call(sig.peerId, localAudioStream);
+                activeVoiceCalls[sig.peerId] = call;
+                call.on('stream', remoteStream => attachRemoteAudio(sig.peerId, remoteStream));
+            }
+        }
+
+        function attachRemoteAudio(peerId, stream) {
+            let audioEl = document.getElementById('audio_' + peerId);
+            if (!audioEl) {
+                audioEl = document.createElement('audio');
+                audioEl.id = 'audio_' + peerId;
+                audioEl.autoplay = true;
+                document.getElementById('squad-audio-streams').appendChild(audioEl);
+            }
+            audioEl.srcObject = stream;
+        }
+
+        function toggleMuteMic() {
+            if (!localAudioStream) return;
+            isMicMuted = !isMicMuted;
+            localAudioStream.getAudioTracks().forEach(track => track.enabled = !isMicMuted);
+            const btn = document.getElementById('mute-mic-btn');
+            btn.innerHTML = isMicMuted ? `<i class="fa-solid fa-microphone-slash text-rose-400"></i> Unmute` : `<i class="fa-solid fa-microphone"></i> Mute`;
+        }
+
+        function stopSquadVoiceCall() {
+            isVoiceCallActive = false;
+            if (localAudioStream) { localAudioStream.getTracks().forEach(t => t.stop()); localAudioStream = null; }
+            if (peerInstance) { peerInstance.destroy(); peerInstance = null; }
+            activeVoiceCalls = {};
+            document.getElementById('squad-audio-streams').innerHTML = '';
+            document.getElementById('voice-call-banner').classList.add('hidden');
+            const btn = document.getElementById('squad-call-btn');
+            btn.className = "px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1";
+            document.getElementById('squad-call-label').innerText = t('startCallBtn');
+        }
 
         // ==========================================
         // RESPONSIVE CONTROL PANEL MINIMIZE / EXPAND
