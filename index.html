@@ -1,234 +1,807 @@
-<!-- ... existing code ... -->
-                    <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-lg shadow-lg">🤖</div>
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TrailGuard AI Pro — Sri Lanka Tactical GPS & AI Navigator</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --glass-bg: rgba(15, 23, 42, 0.88);
+            --glass-border: rgba(255, 255, 255, 0.14);
+            --accent: #10b981;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background: #090d16;
+            font-family: 'Inter', 'Noto Sans Sinhala', sans-serif;
+            color: #f8fafc;
+        }
+        #map { width: 100vw; height: 100vh; z-index: 1; background: #0f172a; }
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Pulse Marker */
+        .gps-pulse {
+            width: 22px; height: 22px; border-radius: 50%;
+            background: #10b981; border: 3px solid #ffffff;
+            box-shadow: 0 0 0 rgba(16, 185, 129, 0.7);
+            animation: pulse 1.8s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.75); }
+            70% { box-shadow: 0 0 0 18px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* Leaflet dark popup */
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: rgba(15, 23, 42, 0.95) !important;
+            color: #f8fafc !important;
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 14px !important;
+        }
+        .leaflet-control-attribution { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- MAP CONTAINER -->
+    <div id="map"></div>
+
+    <!-- TOP BAR -->
+    <div class="fixed top-3 left-3 right-3 z-[1000] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- Brand & GPS Status -->
+        <div class="glass px-3.5 py-2 rounded-2xl flex items-center gap-3 pointer-events-auto">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400">
+                <i class="fa-solid fa-compass text-lg"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-sm tracking-tight text-white">TrailGuard AI Pro</span>
+                    <span id="gps-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">GPS සොයමින්...</span>
+                </div>
+                <div id="coords-display" class="text-[11px] text-slate-300 font-mono">6.9271° N, 79.8612° E</div>
+            </div>
+            <!-- Weather Pill -->
+            <div class="hidden sm:flex items-center gap-2 pl-3 border-l border-white/10">
+                <i class="fa-solid fa-cloud-sun-rain text-sky-400"></i>
+                <div>
+                    <div id="weather-temp" class="text-xs font-bold">--°C</div>
+                    <div id="weather-wind" class="text-[10px] text-slate-400">-- km/h</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Action Buttons -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button onclick="openAIPanel()" class="glass px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600/90 to-purple-600/90 hover:from-indigo-500 hover:to-purple-500 border border-indigo-300/30 text-white font-bold text-xs flex items-center gap-2 shadow-lg transition active:scale-95">
+                <i class="fa-solid fa-robot text-sm"></i>
+                <span>🤖 AI සහායක</span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            </button>
+
+            <button onclick="scanAreaPOIs()" id="scan-btn" class="glass px-3.5 py-2.5 rounded-2xl hover:bg-slate-800 text-sky-300 font-bold text-xs flex items-center gap-1.5 transition active:scale-95">
+                <i class="fa-solid fa-radar"></i>
+                <span>🌊 SCAN</span>
+            </button>
+
+            <button onclick="locateMe(true)" class="glass px-3.5 py-2.5 rounded-2xl hover:bg-slate-800 text-emerald-400 font-bold text-xs flex items-center gap-1.5 transition active:scale-95">
+                <i class="fa-solid fa-location-crosshairs"></i>
+                <span class="hidden md:inline">මම ඉන්න තැන</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- TAP-TO-NAVIGATE FLOATING CARD -->
+    <div id="tap-nav-card" class="hidden fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[1050] w-[92%] max-w-md glass rounded-2xl p-4 border border-emerald-400/40 shadow-2xl">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-map-pin"></i> තෝරාගත් ස්ථානය (Selected Spot)
+                </div>
+                <div id="tap-place-name" class="text-sm font-bold text-white mt-0.5">සිතියමේ තෝරාගත් ලක්ෂ්‍යය</div>
+                <div id="tap-coords" class="text-xs text-slate-400 font-mono mt-0.5">--</div>
+            </div>
+            <button onclick="closeTapNav()" class="text-slate-400 hover:text-white p-1">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 my-3 bg-slate-900/70 p-2.5 rounded-xl border border-white/10">
+            <div>
+                <div class="text-[10px] text-slate-400">දුර (Distance)</div>
+                <div id="tap-distance" class="text-sm font-extrabold text-amber-400">-- km</div>
+            </div>
+            <div>
+                <div class="text-[10px] text-slate-400">දිශාව (Bearing)</div>
+                <div id="tap-bearing" class="text-sm font-extrabold text-sky-400">--°</div>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="navigateToSelected()" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition">
+                <i class="fa-solid fa-route"></i> 🧭 මෙතැනට යන පාර පෙන්වන්න
+            </button>
+            <button onclick="addSelectedToMultiStop()" class="py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs" title="Multi-Stop වෙත එක් කරන්න">
+                <i class="fa-solid fa-plus"></i> Stop
+            </button>
+        </div>
+    </div>
+
+    <!-- LEFT TACTICAL CONTROL PANEL -->
+    <div id="control-panel" class="fixed top-20 left-3 z-[999] w-[92%] max-w-[330px] glass rounded-2xl p-3.5 transition-all duration-300 max-h-[78vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/10">
+            <span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-sliders text-emerald-400"></i> පාලන පුවරුව (Controls)
+            </span>
+            <button onclick="togglePanel()" id="panel-toggle-btn" class="text-xs text-slate-400 hover:text-white px-2 py-0.5 rounded bg-white/5">
+                <i class="fa-solid fa-chevron-up"></i>
+            </button>
+        </div>
+
+        <div id="panel-body" class="space-y-3">
+            <!-- Map Layer Switcher (100% Free, No API Key Required) -->
+            <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">සිතියම් වර්ගය (Free HD Maps)</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="setBaseMap('hybrid')" id="btn-hybrid" class="map-btn py-1.5 px-2 rounded-lg text-[11px] font-bold bg-emerald-600 text-white border border-emerald-400/40">🛰️ ගස් කොළන් (Hybrid)</button>
+                    <button onclick="setBaseMap('esri_sat')" id="btn-esri_sat" class="map-btn py-1.5 px-2 rounded-lg text-[11px] font-bold bg-slate-800/80 text-slate-300 border border-white/10">🌍 HD Satellite</button>
+                    <button onclick="setBaseMap('topo')" id="btn-topo" class="map-btn py-1.5 px-2 rounded-lg text-[11px] font-bold bg-slate-800/80 text-slate-300 border border-white/10">⛰️ කඳු/භූමිය (Topo)</button>
+                    <button onclick="setBaseMap('streets')" id="btn-streets" class="map-btn py-1.5 px-2 rounded-lg text-[11px] font-bold bg-slate-800/80 text-slate-300 border border-white/10">🛣️ පාරවල් (Roads)</button>
+                </div>
+            </div>
+
+            <!-- Live Telemetry Grid -->
+            <div class="grid grid-cols-2 gap-2">
+                <div class="bg-slate-900/75 p-2.5 rounded-xl border border-white/10 text-center">
+                    <div class="text-[10px] text-slate-400">ගමන් කළ දුර</div>
+                    <div id="stat-dist" class="text-base font-extrabold text-amber-400">0 m</div>
+                </div>
+                <div class="bg-slate-900/75 p-2.5 rounded-xl border border-white/10 text-center">
+                    <div class="text-[10px] text-slate-400">උස / නිරවද්‍යතාව</div>
+                    <div id="stat-alt" class="text-sm font-extrabold text-sky-400">-- / ±--m</div>
+                </div>
+                <div class="bg-slate-900/75 p-2.5 rounded-xl border border-white/10 text-center">
+                    <div class="text-[10px] text-slate-400">ගතවූ කාලය</div>
+                    <div id="stat-time" class="text-sm font-extrabold text-white font-mono">00:00</div>
+                </div>
+                <div onclick="openCompassModal()" class="bg-slate-900/75 p-2.5 rounded-xl border border-emerald-500/30 text-center cursor-pointer hover:bg-slate-800">
+                    <div class="text-[10px] text-emerald-400">මාලිමාව (Compass)</div>
+                    <div id="stat-heading" class="text-sm font-extrabold text-emerald-300">0° N</div>
+                </div>
+            </div>
+
+            <!-- Tracking Buttons -->
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="toggleTracking()" id="track-btn" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+                    <i class="fa-solid fa-play"></i> ගමන අරඹන්න
+                </button>
+                <button onclick="backtrackRoute()" class="py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i> ආපසු යන්න
+                </button>
+                <button onclick="markTent()" class="py-2 px-3 rounded-xl bg-amber-600/90 hover:bg-amber-500 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-campground"></i> Tent සලකුණක්
+                </button>
+                <button onclick="saveCurrentTrack()" class="py-2 px-3 rounded-xl bg-sky-600/90 hover:bg-sky-500 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-floppy-disk"></i> පාර Save කරන්න
+                </button>
+            </div>
+
+            <!-- Extra Tools -->
+            <div class="grid grid-cols-3 gap-1.5 pt-1">
+                <button onclick="toggleRainRadar()" id="radar-btn" class="py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-sky-300 border border-white/10">
+                    🌧️ වැසි Radar
+                </button>
+                <button onclick="openMultiStopModal()" class="py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-purple-300 border border-white/10">
+                    🗺️ Multi-Stop
+                </button>
+                <button onclick="markHazard()" class="py-2 px-1.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 text-[11px] font-bold text-rose-200 border border-rose-500/30">
+                    ⚠️ අනතුරක්
+                </button>
+            </div>
+
+            <div class="text-[11px] text-slate-300 bg-white/5 p-2.5 rounded-xl border border-white/10 leading-relaxed">
+                💡 <b>උපදෙස්:</b> සිතියම මත <b>ඕනෑම තැනක් ටච් කළ විට</b> එතැනට ඇති දුර සහ යන පාර පෙන්වයි.
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT FLOATING TOOLS (SOS, COMPASS, ZOOM) -->
+    <div class="fixed right-3 bottom-6 z-[999] flex flex-col gap-2">
+        <button onclick="openCompassModal()" class="glass w-11 h-11 rounded-2xl flex items-center justify-center text-emerald-400 hover:bg-slate-800 shadow-lg" title="Full Screen Compass">
+            <i class="fa-regular fa-compass text-xl"></i>
+        </button>
+        <button onclick="clearRoute()" class="glass w-11 h-11 rounded-2xl flex items-center justify-center text-amber-400 hover:bg-slate-800 shadow-lg" title="Clear Route">
+            <i class="fa-solid fa-eraser text-base"></i>
+        </button>
+        <button onclick="triggerSOS()" class="w-11 h-11 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs flex items-center justify-center shadow-lg animate-pulse" title="SOS Emergency">
+            SOS
+        </button>
+    </div>
+
+    <!-- AI ASSISTANT MODAL (AUTO-CONNECTED VIA CLOUDFLARE WORKER) -->
+    <div id="ai-modal" class="hidden fixed inset-0 z-[2000] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="glass w-full max-w-lg rounded-3xl overflow-hidden flex flex-col max-h-[88vh] border border-indigo-400/30">
+            <!-- Header -->
+            <div class="p-4 bg-gradient-to-r from-indigo-900/80 to-slate-900/90 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-500/30 flex items-center justify-center text-indigo-300">
+                        <i class="fa-solid fa-robot text-lg"></i>
+                    </div>
                     <div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <h3 class="text-base font-extrabold text-white">TrailGuard AI සහායක</h3>
-                            <span id="ai-connection-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                                🟢 AI සම්බන්ධයි (Auto-Connected)
-                            </span>
+                        <h3 class="font-extrabold text-sm text-white">TrailGuard AI සහායක</h3>
+                        <div class="text-[11px] text-emerald-400 flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> AI සම්බන්ධයි (Auto-Connected)
                         </div>
-                        <p class="text-[11px] text-indigo-300">ඡායාරූප, සිතියම්, PDF හෝ Link මගින් ස්ථාන සොයා සිතියමට එක් කරන්න</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-1">
-                    <button onclick="toggleCustomAPIKeyBox()" class="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300 border border-slate-700" title="Optional Custom API Key">
-                        🔑 Key
-                    </button>
-                    <button onclick="closeAIAssistantModal()" class="text-slate-400 hover:text-white p-1.5 font-bold">✕</button>
+                <button onclick="closeAIPanel()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Chat Messages Area -->
+            <div id="ai-chat-box" class="flex-1 p-4 overflow-y-auto space-y-3 text-xs leading-relaxed">
+                <div class="bg-slate-800/90 p-3 rounded-2xl border border-white/10 text-slate-200">
+                    ආයුබෝවන්! මම <b>TrailGuard AI</b>. ඔබට යාමට අවශ්‍ය ස්ථානයක <b>ඡායාරූපයක් (Photo), PDF එකක්, Google Maps Link එකක්</b> Upload/Paste කරන්න, නැතිනම් ඕනෑම ස්ථානයක් ගැන සිංහලෙන් හෝ ඉංග්‍රීසියෙන් අසන්න. මම එම ස්ථානය සොයා සිතියමට පාර පෙන්වන්නම්!
                 </div>
             </div>
 
-            <!-- Optional Custom API Key Override Drawer (Hidden by Default — Auto-Connected via Cloudflare Proxy) -->
-            <div id="custom-apikey-box" class="hidden mt-2 p-2.5 rounded-2xl bg-slate-950 border border-slate-800 flex items-center gap-2">
-                <input id="custom-apikey-input" type="password" placeholder="Optional: AIzaSy... (හිස්ව තැබුවහොත් Auto-Proxy වැඩ කරයි)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400">
-                <button onclick="saveOptionalCustomAPIKey()" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">Save</button>
+            <!-- File / Image Preview -->
+            <div id="ai-file-preview" class="hidden px-4 py-2 bg-indigo-950/60 border-t border-white/10 flex items-center justify-between text-xs">
+                <span id="ai-file-name" class="text-indigo-200 truncate max-w-[80%]"></span>
+                <button onclick="clearAIFile()" class="text-rose-400 hover:text-rose-300 font-bold">ඉවත් කරන්න</button>
             </div>
 
-            <!-- AI Chat History Feed -->
-            <div id="ai-chat-feed" class="flex-1 overflow-y-auto space-y-3 my-3 pr-1 min-h-[190px]">
-<!-- ... existing code ... -->
-        /**
-         * TrailGuard AI Pro — Complete Intelligent Expedition, Hazard & Multi-Stop Route Navigator
-         */
+            <!-- Input Area -->
+            <div class="p-3 bg-slate-950/90 border-t border-white/10 space-y-2">
+                <div class="flex items-center gap-2">
+                    <label class="cursor-pointer px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold flex items-center gap-1.5 border border-white/10">
+                        <i class="fa-solid fa-image"></i> Photo / PDF
+                        <input type="file" id="ai-file-input" accept="image/*,application/pdf" class="hidden" onchange="handleAIFile(event)">
+                    </label>
+                    <input type="text" id="ai-prompt-input" placeholder="ස්ථානයක්, Google Maps Link එකක් හෝ ප්‍රශ්නයක් ලියන්න..." class="flex-1 bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-400" onkeypress="if(event.key==='Enter') sendAIMessage()">
+                    <button onclick="sendAIMessage()" id="ai-send-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
-        // --- 0. CLOUDFLARE WORKER AI PROXY CONFIGURATION (AUTO-CONNECTED FOR ALL USERS) ---
+    <!-- FULL SCREEN 8-DIRECTION COMPASS MODAL -->
+    <div id="compass-modal" class="hidden fixed inset-0 z-[2000] bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6">
+        <button onclick="closeCompassModal()" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center text-lg">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-2">Tactical 8-Direction Compass</div>
+        <div id="big-compass-deg" class="text-5xl font-black text-white font-mono mb-6">0° N</div>
+        
+        <div class="relative w-64 h-64 rounded-full border-4 border-emerald-500/40 flex items-center justify-center bg-slate-900/80 shadow-[0_0_50px_rgba(16,185,129,0.2)]">
+            <span class="absolute top-2 font-black text-rose-500 text-lg">N</span>
+            <span class="absolute bottom-2 font-bold text-slate-300">S</span>
+            <span class="absolute right-3 font-bold text-slate-300">E</span>
+            <span class="absolute left-3 font-bold text-slate-300">W</span>
+            <span class="absolute top-8 right-8 text-xs text-slate-500 font-bold">NE</span>
+            <span class="absolute bottom-8 right-8 text-xs text-slate-500 font-bold">SE</span>
+            <span class="absolute bottom-8 left-8 text-xs text-slate-500 font-bold">SW</span>
+            <span class="absolute top-8 left-8 text-xs text-slate-500 font-bold">NW</span>
+            
+            <div id="compass-needle" class="w-2 h-44 relative transition-transform duration-200">
+                <div class="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-b-[88px] border-b-rose-500 -ml-[7px]"></div>
+                <div class="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[88px] border-t-slate-400 -ml-[7px]"></div>
+            </div>
+        </div>
+        <div id="compass-target-info" class="mt-6 text-xs text-slate-300 text-center max-w-xs">
+            දුරකථනය තිරස්ව තබාගෙන හැරෙන්න. සිතියමේ ස්ථානයක් තෝරා ඇත්නම් එම දිශාව පෙන්වයි.
+        </div>
+    </div>
+
+    <!-- MULTI-STOP ROUTE MODAL -->
+    <div id="multistop-modal" class="hidden fixed inset-0 z-[2000] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass w-full max-w-md rounded-3xl p-5 border border-purple-400/30">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-extrabold text-sm text-white"><i class="fa-solid fa-route text-purple-400 mr-1.5"></i> Multi-Stop ගමන් මාර්ගය</h3>
+                <button onclick="closeMultiStopModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-xs text-slate-300 mb-3">සිතියම ටච් කර <b>"+ Stop"</b> එබීමෙන් ස්ථාන කිහිපයක් එකතු කර කෙටිම මාර්ගය සාදන්න.</p>
+            <div id="multistop-list" class="space-y-2 max-h-48 overflow-y-auto mb-4 text-xs">
+                <div class="text-slate-400 italic">තවම ස්ථාන එකතු කර නැත.</div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="buildMultiStopRoute()" class="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs">පාර අඳින්න (Optimize)</button>
+                <button onclick="clearMultiStops()" class="py-2.5 px-3 rounded-xl bg-slate-700 text-white font-bold text-xs">මකන්න</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // ==========================================
+        // 1. CLOUDFLARE WORKER PROXY (AUTO-CONNECTED)
+        // ==========================================
         const AI_PROXY_URL = "https://pramod.maduthisarapramod.workers.dev/";
-        let customUserApiKey = localStorage.getItem('trailguard_custom_gemini_key') || "";
 
-        // --- 1. BILINGUAL UI DICTIONARY ---
-        const translations = {
-<!-- ... existing code ... -->
-            googleRoads: L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-                maxZoom: 21,
-                maxNativeZoom: 20,
-                attribution: 'Google Roads & Trails'
-            }),
-            esriImagery: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                maxZoom: 21,
-                maxNativeZoom: 19,
-                attribution: 'Esri World Imagery'
-            }),
-            esriTopo: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-                maxZoom: 21,
-                maxNativeZoom: 19,
-                attribution: 'Esri World Topo'
-            })
+        // ==========================================
+        // 2. MAP INITIALIZATION (100% FREE LAYERS)
+        // ==========================================
+        let userLat = 6.9885, userLng = 81.0550; // Default Badulla/Sri Lanka
+        let hasRealGPS = false;
+        let selectedSpot = null;
+        let selectedMarker = null;
+        let routeLayer = null;
+        let poiLayer = L.layerGroup();
+        let multiStops = [];
+        let rainLayer = null;
+
+        // Tracking state
+        let isTracking = false;
+        let trackPoints = [];
+        let trackPolyline = null;
+        let totalDistance = 0;
+        let trackStartTime = null;
+        let timerInterval = null;
+
+        const map = L.map('map', { zoomControl: false }).setView([userLat, userLng], 15);
+
+        const baseLayers = {
+            hybrid: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 20 }),
+            esri_sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+            topo: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+            streets: L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 20 })
         };
 
-        mapLayers.googleHybrid.addTo(map);
-<!-- ... existing code ... -->
-            if (tapActionMode === 'addMultiStopPin') {
-                cancelTapModes();
-                multiStopQueue.push({
-                    id: Date.now(),
-                    name: `Map Stop #${multiStopQueue.length + 1}`,
-                    lat: e.latlng.lat,
-                    lng: e.latlng.lng
-                });
-                openMultiStopModal();
-                return;
-            }
+        let currentBaseLayer = baseLayers.hybrid.addTo(map);
+        poiLayer.addTo(map);
 
-            if (!document.getElementById('demo-pad').classList.contains('hidden')) {
-                isManualLocationOverride = true;
-                processLocationFix(e.latlng.lat, e.latlng.lng, userPos ? userPos.alt : 480, 4, null);
-                return;
-            }
+        function setBaseMap(type) {
+            map.removeLayer(currentBaseLayer);
+            currentBaseLayer = baseLayers[type].addTo(map);
+            document.querySelectorAll('.map-btn').forEach(b => {
+                b.className = "map-btn py-1.5 px-2 rounded-lg text-[11px] font-bold bg-slate-800/80 text-slate-300 border border-white/10";
+            });
+            document.getElementById('btn-' + type).className = "map-btn py-1.5 px-2 rounded-lg text-[11px] font-bold bg-emerald-600 text-white border border-emerald-400/40";
+        }
 
-            // Tap anywhere on the map to inspect & navigate there
-            openTapDestinationPopup(e.latlng.lat, e.latlng.lng);
+        // User Marker
+        const userIcon = L.divIcon({ className: 'custom-div-icon', html: "<div class='gps-pulse'></div>", iconSize: [22, 22], iconAnchor: [11, 11] });
+        const userMarker = L.marker([userLat, userLng], { icon: userIcon }).addTo(map).bindPopup("<b>ඔබ සිටින ස්ථානය</b>");
+
+        // ==========================================
+        // 3. HIGH-PRECISION 1.5M MICRO-MOVEMENT GPS
+        // ==========================================
+        function startGPS() {
+            if (!navigator.geolocation) return;
+            navigator.geolocation.watchPosition(pos => {
+                const lat = pos.coords.latitude;
+                const lng = pos.coords.longitude;
+                const acc = Math.round(pos.coords.longitude ? pos.coords.accuracy : 10);
+                const alt = pos.coords.altitude ? Math.round(pos.coords.altitude) + 'm' : '--';
+
+                if (!hasRealGPS) {
+                    hasRealGPS = true;
+                    map.setView([lat, lng], 16);
+                    fetchWeather(lat, lng);
+                }
+
+                if (isTracking && trackPoints.length > 0) {
+                    const last = trackPoints[trackPoints.length - 1];
+                    const d = calcDistance(last[0], last[1], lat, lng);
+                    if (d >= 1.5 && acc <= 45) {
+                        totalDistance += d;
+                        trackPoints.push([lat, lng]);
+                        trackPolyline.setLatLngs(trackPoints);
+                        document.getElementById('stat-dist').innerText = totalDistance >= 1000 ? (totalDistance/1000).toFixed(2) + ' km' : Math.round(totalDistance) + ' m';
+                    }
+                } else if (isTracking && trackPoints.length === 0) {
+                    trackPoints.push([lat, lng]);
+                }
+
+                userLat = lat; userLng = lng;
+                userMarker.setLatLng([lat, lng]);
+
+                const badge = document.getElementById('gps-badge');
+                badge.innerText = `GPS ±${acc}m`;
+                badge.className = acc <= 25
+                    ? "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                    : "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
+
+                document.getElementById('coords-display').innerText = `${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E`;
+                document.getElementById('stat-alt').innerText = `${alt} / ±${acc}m`;
+
+                if (selectedSpot) updateSelectedSpotMetrics();
+            }, err => {
+                document.getElementById('gps-badge').innerText = "GPS සක්‍රීය කරන්න";
+            }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 });
+        }
+        startGPS();
+
+        function locateMe(fly = false) {
+            if (fly) map.flyTo([userLat, userLng], 17);
+            userMarker.openPopup();
+        }
+
+        // ==========================================
+        // 4. TAP-TO-NAVIGATE ON MAP
+        // ==========================================
+        map.on('click', function(e) {
+            selectDestination(e.latlng.lat, e.latlng.lng, "සිතියමේ තෝරාගත් ස්ථානය");
         });
 
-        let tapDestMarker = null;
-        async function openTapDestinationPopup(lat, lng) {
-            if (tapDestMarker) map.removeLayer(tapDestMarker);
-            const destIcon = L.divIcon({
-                className: 'tap-dest-pin',
-                html: `<div class="w-8 h-8 rounded-full bg-sky-500 border-2 border-white flex items-center justify-center text-sm shadow-xl">🎯</div>`,
-                iconSize: [32, 32],
-                iconAnchor: [16, 16]
-            });
-            tapDestMarker = L.marker([lat, lng], { icon: destIcon }).addTo(map);
-            const distM = userPos ? Math.round(getDistanceMeters(userPos.lat, userPos.lng, lat, lng)) : 0;
-            const walkMins = Math.max(1, Math.round((distM / 1000) / 4 * 60));
+        function selectDestination(lat, lng, name = "තෝරාගත් ගමනාන්තය") {
+            selectedSpot = { lat, lng, name };
+            if (selectedMarker) map.removeLayer(selectedMarker);
+            selectedMarker = L.marker([lat, lng]).addTo(map).bindPopup(`<b>📍 ${name}</b>`).openPopup();
 
-            tapDestMarker.bindPopup(`
-                <div class="p-1 min-w-[215px] text-xs">
-                    <div id="tap-popup-title" class="font-extrabold text-sky-300 text-sm mb-0.5">🎯 තෝරාගත් ස්ථානය</div>
-                    <div class="text-slate-300 font-mono text-[10px] mb-1">${lat.toFixed(5)}°, ${lng.toFixed(5)}°</div>
-                    <div class="text-amber-300 font-mono text-[11px] mb-2">දුර: <b>${distM} m</b> (${(distM/1000).toFixed(2)} km) • ~${walkMins} min</div>
-                    <div class="space-y-1.5">
-                        <button onclick="navigateWithOSRM(${lat}, ${lng}, '🎯 තෝරාගත් ස්ථානය')" class="w-full py-2 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">
-                            🧭 මෙතැනට යන පාර පෙන්වන්න
-                        </button>
-                        <button onclick="addStopDirectly(${lat}, ${lng}, '🎯 Map Stop')" class="w-full py-1.5 px-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold">
-                            + Multi-Stop පාරට එක් කරන්න
-                        </button>
-                    </div>
-                </div>
-            `).openPopup();
+            document.getElementById('tap-place-name').innerText = name;
+            document.getElementById('tap-coords').innerText = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            updateSelectedSpotMetrics();
+            document.getElementById('tap-nav-card').classList.remove('hidden');
+        }
+
+        function updateSelectedSpotMetrics() {
+            if (!selectedSpot) return;
+            const dist = calcDistance(userLat, userLng, selectedSpot.lat, selectedSpot.lng);
+            const brng = calcBearing(userLat, userLng, selectedSpot.lat, selectedSpot.lng);
+            document.getElementById('tap-distance').innerText = dist >= 1000 ? (dist / 1000).toFixed(2) + " km" : Math.round(dist) + " m";
+            document.getElementById('tap-bearing').innerText = `${Math.round(brng)}° (${getCardinal(brng)})`;
+        }
+
+        function closeTapNav() {
+            document.getElementById('tap-nav-card').classList.add('hidden');
+        }
+
+        async function navigateToSelected() {
+            if (!selectedSpot) return;
+            if (routeLayer) map.removeLayer(routeLayer);
 
             try {
-                const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+                // Try OSRM walking/driving route first
+                const res = await fetch(`https://router.project-osrm.org/route/v1/foot/${userLng},${userLat};${selectedSpot.lng},${selectedSpot.lat}?overview=full&geometries=geojson`);
                 const data = await res.json();
-                if (data && data.display_name) {
-                    const placeTitle = data.display_name.split(',')[0];
-                    const titleEl = document.getElementById('tap-popup-title');
-                    if (titleEl) titleEl.textContent = `🎯 ${placeTitle}`;
+                if (data.routes && data.routes.length > 0) {
+                    const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+                    routeLayer = L.polyline(coords, { color: '#10b981', weight: 5, opacity: 0.9 }).addTo(map);
+                    map.fitBounds(routeLayer.getBounds(), { padding: [50, 50] });
+                    return;
+                }
+            } catch (e) {}
+
+            // Direct Tactical Line fallback (for deep jungle/off-trail)
+            routeLayer = L.polyline([[userLat, userLng], [selectedSpot.lat, selectedSpot.lng]], {
+                color: '#f59e0b', weight: 4, dashArray: '8, 8'
+            }).addTo(map);
+            map.fitBounds(routeLayer.getBounds(), { padding: [60, 60] });
+        }
+
+        function clearRoute() {
+            if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+            if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
+            selectedSpot = null;
+            closeTapNav();
+        }
+
+        // ==========================================
+        // 5. AI ASSISTANT (CLOUDFLARE PROXY)
+        // ==========================================
+        let aiFileBase64 = null;
+        let aiFileMime = null;
+
+        function openAIPanel() { document.getElementById('ai-modal').classList.remove('hidden'); }
+        function closeAIPanel() { document.getElementById('ai-modal').classList.add('hidden'); }
+
+        function handleAIFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                aiFileBase64 = ev.target.result.split(',')[1];
+                aiFileMime = file.type;
+                document.getElementById('ai-file-name').innerText = "📎 " + file.name;
+                document.getElementById('ai-file-preview').classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearAIFile() {
+            aiFileBase64 = null; aiFileMime = null;
+            document.getElementById('ai-file-input').value = "";
+            document.getElementById('ai-file-preview').classList.add('hidden');
+        }
+
+        async function sendAIMessage() {
+            const input = document.getElementById('ai-prompt-input');
+            const text = input.value.trim();
+            if (!text && !aiFileBase64) return;
+
+            const chatBox = document.getElementById('ai-chat-box');
+            chatBox.innerHTML += `<div class="bg-indigo-600/40 border border-indigo-400/30 p-3 rounded-2xl text-white ml-8">${text || '📎 ගොනුවක් යොමු කළා'}</div>`;
+            input.value = "";
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            // Check if user pasted direct Google Maps link with coordinates
+            const coordMatch = text.match(/(@|q=|ll=)(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+            if (coordMatch && !aiFileBase64) {
+                const lat = parseFloat(coordMatch[2]);
+                const lng = parseFloat(coordMatch[3]);
+                chatBox.innerHTML += `
+                    <div class="bg-slate-800 p-3 rounded-2xl border border-emerald-500/40 text-slate-200 mr-6">
+                        📍 ඛණ්ඩාංක හඳුනාගත්තා: <b>${lat.toFixed(5)}, ${lng.toFixed(5)}</b>
+                        <button onclick="goToAILocation(${lat}, ${lng}, 'Google Maps Link ස්ථානය')" class="mt-2 w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">
+                            🧭 සිතියමේ පෙන්වා පාර අඳින්න
+                        </button>
+                    </div>`;
+                chatBox.scrollTop = chatBox.scrollHeight;
+                return;
+            }
+
+            const loadingId = "ai-load-" + Date.now();
+            chatBox.innerHTML += `<div id="${loadingId}" class="bg-slate-800/80 p-3 rounded-2xl text-slate-400 mr-8"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i> AI පරීක්ෂා කරමින් සිටී...</div>`;
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            const systemPrompt = `You are TrailGuard AI, a Sri Lanka outdoor GPS & travel assistant. Respond concisely in Sinhala (or user's language). If the user asks about a place, photo, PDF, or link, identify the Sri Lankan location and ALWAYS include exact GPS coordinates at the very end in this exact format: [COORDS: lat, lng, Place Name]. Current user GPS: ${userLat}, ${userLng}.`;
+
+            const parts = [{ text: systemPrompt + "\n\nUser request: " + (text || "Identify this location and give GPS coordinates.") }];
+            if (aiFileBase64) {
+                parts.push({ inline_data: { mime_type: aiFileMime, data: aiFileBase64 } });
+            }
+
+            try {
+                const res = await fetch(AI_PROXY_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ contents: [{ parts }] })
+                });
+                const data = await res.json();
+                document.getElementById(loadingId)?.remove();
+
+                const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "සමාවෙන්න, පිළිතුරක් ලබා ගැනීමට නොහැකි විය. නැවත උත්සාහ කරන්න.";
+                const match = reply.match(/\[COORDS:\s*(-?\d+\.\d+),\s*(-?\d+\.\d+),\s*([^\]]+)\]/i);
+                const cleanReply = reply.replace(/\[COORDS:[^\]]+\]/gi, "").trim();
+
+                let actionBtn = "";
+                if (match) {
+                    const lat = parseFloat(match[1]);
+                    const lng = parseFloat(match[2]);
+                    const placeName = match[3].trim().replace(/'/g, "");
+                    actionBtn = `<button onclick="goToAILocation(${lat}, ${lng}, '${placeName}')" class="mt-2.5 w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">📍 "${placeName}" සිතියමේ තහවුරු කර යන්න</button>`;
+                }
+
+                chatBox.innerHTML += `<div class="bg-slate-800/95 p-3 rounded-2xl border border-white/10 text-slate-200 mr-6 whitespace-pre-line">${cleanReply}${actionBtn}</div>`;
+            } catch (err) {
+                document.getElementById(loadingId)?.remove();
+                chatBox.innerHTML += `<div class="bg-rose-950/80 p-3 rounded-2xl border border-rose-500/40 text-rose-200 mr-6">සම්බන්ධතා දෝෂයකි. අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න.</div>`;
+            }
+            clearAIFile();
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function goToAILocation(lat, lng, name) {
+            closeAIPanel();
+            map.flyTo([lat, lng], 15);
+            selectDestination(lat, lng, name);
+            navigateToSelected();
+        }
+
+        // ==========================================
+        // 6. WATERFALLS, RIVERS, FORESTS & CLIFFS SCAN
+        // ==========================================
+        async function scanAreaPOIs() {
+            const btn = document.getElementById('scan-btn');
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Scanning...</span>`;
+            poiLayer.clearLayers();
+
+            const query = `[out:json][timeout:15];(
+                node["waterway"="waterfall"](around:6000,${userLat},${userLng});
+                way["waterway"="river"](around:4000,${userLat},${userLng});
+                node["natural"="peak"](around:6000,${userLat},${userLng});
+                node["natural"="cliff"](around:5000,${userLat},${userLng});
+                way["leisure"="nature_reserve"](around:6000,${userLat},${userLng});
+            );out center 25;`;
+
+            try {
+                const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: query });
+                const data = await res.json();
+                let count = 0;
+
+                (data.elements || []).forEach(el => {
+                    const lat = el.lat || el.center?.lat;
+                    const lng = el.lon || el.center?.lon;
+                    if (!lat || !lng) return;
+                    count++;
+                    const tags = el.tags || {};
+                    const name = tags.name || (tags.waterway === "waterfall" ? "දිය ඇල්ලක් (Waterfall)" : tags.natural === "cliff" ? "⚠️ අනතුරුදායක ප්‍රපාතය (Cliff)" : tags.natural === "peak" ? "⛰️ කඳු මුදුන (Peak)" : "🌊 ගංගාව / රක්ෂිතය");
+                    const emoji = tags.waterway === "waterfall" ? "💦" : tags.natural === "cliff" ? "⚠️" : tags.natural === "peak" ? "⛰️" : "🌲";
+
+                    const marker = L.marker([lat, lng], {
+                        icon: L.divIcon({ className: '', html: `<div class="text-xl drop-shadow">${emoji}</div>`, iconSize: [24, 24] })
+                    }).addTo(poiLayer);
+
+                    marker.bindPopup(`<b>${name}</b><br><button onclick="selectDestination(${lat},${lng},'${name.replace(/'/g,"")}');navigateToSelected();" class="mt-1.5 px-2.5 py-1 bg-emerald-600 text-white rounded text-xs font-bold">මෙතැනට යන්න</button>`);
+                });
+
+                alert(count > 0 ? `අවට ඇති විශේෂ ස්ථාන ${count}ක් සිතියමේ සලකුණු කළා!` : "මෙම ප්‍රදේශයේ දත්ත හමු නොවීය. සිතියම වෙනත් තැනකට ගෙන ගොස් SCAN ඔබන්න.");
+            } catch (e) {
+                alert("Scan කිරීමේදී දෝෂයක් ඇති විය. නැවත උත්සාහ කරන්න.");
+            }
+            btn.innerHTML = `<i class="fa-solid fa-radar"></i> <span>🌊 SCAN</span>`;
+        }
+
+        // ==========================================
+        // 7. TRACKING, TENT, RAIN RADAR, COMPASS & SOS
+        // ==========================================
+        function toggleTracking() {
+            const btn = document.getElementById('track-btn');
+            if (!isTracking) {
+                isTracking = true;
+                trackPoints = [[userLat, userLng]];
+                totalDistance = 0;
+                if (trackPolyline) map.removeLayer(trackPolyline);
+                trackPolyline = L.polyline(trackPoints, { color: '#38bdf8', weight: 5 }).addTo(map);
+                trackStartTime = Date.now();
+                timerInterval = setInterval(() => {
+                    const sec = Math.floor((Date.now() - trackStartTime) / 1000);
+                    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+                    const s = String(sec % 60).padStart(2, '0');
+                    document.getElementById('stat-time').innerText = `${m}:${s}`;
+                }, 1000);
+                btn.innerHTML = `<i class="fa-solid fa-stop"></i> නවත්වන්න`;
+                btn.className = "py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow";
+            } else {
+                isTracking = false;
+                clearInterval(timerInterval);
+                btn.innerHTML = `<i class="fa-solid fa-play"></i> ගමන අරඹන්න`;
+                btn.className = "py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow";
+            }
+        }
+
+        function backtrackRoute() {
+            if (trackPoints.length < 2) return alert("ආපසු යාමට තරම් ගමන් මාර්ගයක් තවම සටහන් වී නැත.");
+            const start = trackPoints[0];
+            selectDestination(start[0], start[1], "ආරම්භක ස්ථානය (Start Point)");
+            navigateToSelected();
+        }
+
+        function markTent() {
+            L.marker([userLat, userLng], {
+                icon: L.divIcon({ className: '', html: `<div class="text-2xl">⛺</div>`, iconSize: [28, 28] })
+            }).addTo(map).bindPopup("<b>⛺ Tent / Base Camp</b><br>ඔබ සලකුණු කළ ස්ථානය").openPopup();
+        }
+
+        function markHazard() {
+            L.marker([userLat, userLng], {
+                icon: L.divIcon({ className: '', html: `<div class="text-2xl">⚠️</div>`, iconSize: [28, 28] })
+            }).addTo(map).bindPopup("<b>⚠️ අනතුරුදායක ස්ථානයක්</b>").openPopup();
+        }
+
+        function saveCurrentTrack() {
+            localStorage.setItem('trailguard_saved_track', JSON.stringify(trackPoints));
+            alert("✅ ගමන් මාර්ගය සාර්ථකව Save කරන ලදී!");
+        }
+
+        async function toggleRainRadar() {
+            const btn = document.getElementById('radar-btn');
+            if (rainLayer) {
+                map.removeLayer(rainLayer);
+                rainLayer = null;
+                btn.classList.remove('bg-sky-700', 'text-white');
+                return;
+            }
+            try {
+                const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+                const data = await res.json();
+                const latest = data.radar.past[data.radar.past.length - 1].path;
+                rainLayer = L.tileLayer(`https://tilecache.rainviewer.com${latest}/256/{z}/{x}/{y}/2/1_1.png`, { opacity: 0.65 }).addTo(map);
+                btn.classList.add('bg-sky-700', 'text-white');
+            } catch (e) {
+                alert("වැසි Radar දත්ත ලබා ගැනීමට නොහැකි විය.");
+            }
+        }
+
+        async function fetchWeather(lat, lng) {
+            try {
+                const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true`);
+                const data = await res.json();
+                if (data.current_weather) {
+                    document.getElementById('weather-temp').innerText = `${Math.round(data.current_weather.temperature)}°C`;
+                    document.getElementById('weather-wind').innerText = `${Math.round(data.current_weather.windspeed)} km/h`;
                 }
             } catch (e) {}
         }
+        fetchWeather(userLat, userLng);
 
-        // --- 15. LIVE 360° COMPASS SENSORS ---
-<!-- ... existing code ... -->
-        function openAIAssistantModal() {
-            playClickSound();
-            document.getElementById('custom-apikey-input').value = customUserApiKey;
-            updateAIConnectionBadge();
-            document.getElementById('ai-assistant-modal').classList.remove('hidden');
+        // Multi-Stop Functions
+        function openMultiStopModal() { document.getElementById('multistop-modal').classList.remove('hidden'); renderMultiStops(); }
+        function closeMultiStopModal() { document.getElementById('multistop-modal').classList.add('hidden'); }
+        function addSelectedToMultiStop() {
+            if (!selectedSpot) return;
+            multiStops.push({ ...selectedSpot });
+            alert(`"${selectedSpot.name}" Multi-Stop ලැයිස්තුවට එක් කළා!`);
         }
-
-        function closeAIAssistantModal() {
-            document.getElementById('ai-assistant-modal').classList.add('hidden');
+        function renderMultiStops() {
+            const list = document.getElementById('multistop-list');
+            if (multiStops.length === 0) {
+                list.innerHTML = `<div class="text-slate-400 italic">සිතියම ටච් කර "+ Stop" ඔබා ස්ථාන එකතු කරන්න.</div>`;
+                return;
+            }
+            list.innerHTML = multiStops.map((s, i) => `<div class="p-2 bg-slate-800 rounded-lg flex justify-between"><span>${i+1}. ${s.name}</span><span class="text-slate-400">${s.lat.toFixed(3)}, ${s.lng.toFixed(3)}</span></div>`).join('');
         }
-
-        function toggleCustomAPIKeyBox() {
-            playClickSound();
-            document.getElementById('custom-apikey-box').classList.toggle('hidden');
+        function buildMultiStopRoute() {
+            if (multiStops.length === 0) return;
+            closeMultiStopModal();
+            if (routeLayer) map.removeLayer(routeLayer);
+            const pts = [[userLat, userLng], ...multiStops.map(s => [s.lat, s.lng])];
+            routeLayer = L.polyline(pts, { color: '#a855f7', weight: 5 }).addTo(map);
+            map.fitBounds(routeLayer.getBounds(), { padding: [50, 50] });
         }
+        function clearMultiStops() { multiStops = []; renderMultiStops(); }
 
-        function saveOptionalCustomAPIKey() {
-            playClickSound();
-            customUserApiKey = document.getElementById('custom-apikey-input').value.trim();
-            if (customUserApiKey) {
-                localStorage.setItem('trailguard_custom_gemini_key', customUserApiKey);
+        // Compass Functions
+        function openCompassModal() { document.getElementById('compass-modal').classList.remove('hidden'); }
+        function closeCompassModal() { document.getElementById('compass-modal').classList.add('hidden'); }
+
+        window.addEventListener('deviceorientation', e => {
+            let heading = e.webkitCompassHeading || (e.alpha ? 360 - e.alpha : null);
+            if (heading !== null) {
+                heading = Math.round(heading);
+                const dir = getCardinal(heading);
+                document.getElementById('stat-heading').innerText = `${heading}° ${dir}`;
+                document.getElementById('big-compass-deg').innerText = `${heading}° ${dir}`;
+                document.getElementById('compass-needle').style.transform = `rotate(${-heading}deg)`;
+            }
+        });
+
+        function triggerSOS() {
+            const msg = `🚨 SOS EMERGENCY! මගේ ස්ථානය: https://maps.google.com/?q=${userLat},${userLng}`;
+            if (navigator.share) {
+                navigator.share({ title: 'TrailGuard SOS', text: msg });
             } else {
-                localStorage.removeItem('trailguard_custom_gemini_key');
+                navigator.clipboard.writeText(msg);
+                alert("🚨 SOS Location Link එක Copy විය! SMS හෝ WhatsApp හරහා යවන්න:\n\n" + msg);
             }
-            updateAIConnectionBadge();
-            document.getElementById('custom-apikey-box').classList.add('hidden');
-            showBanner('🔑 AI Configuration Updated', customUserApiKey ? 'Custom API Key සක්‍රීය විය.' : 'Cloudflare Auto-Proxy සක්‍රීය විය.', 'emerald');
         }
 
-        function updateAIConnectionBadge() {
-            const badge = document.getElementById('ai-connection-badge');
-            if (!badge) return;
-            badge.innerHTML = customUserApiKey
-                ? `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> 🟢 Custom Key Active`
-                : `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> 🟢 AI සම්බන්ධයි (Auto-Connected)`;
+        function togglePanel() {
+            const body = document.getElementById('panel-body');
+            const btn = document.getElementById('panel-toggle-btn');
+            body.classList.toggle('hidden');
+            btn.innerHTML = body.classList.contains('hidden') ? `<i class="fa-solid fa-chevron-down"></i>` : `<i class="fa-solid fa-chevron-up"></i>`;
         }
 
-        function handleAIFileSelect(event) {
-<!-- ... existing code ... -->
-            const systemInstructionText = `You are TrailGuard AI, an expert Sri Lankan hiking, trekking, geography, and navigation assistant. ${curLocContext}
-Answer clearly in Sinhala (or English if the user writes in English).
-CRITICAL: Whenever the user uploads a photo, map screenshot, PDF itinerary, link, or mentions ANY location/waterfall/mountain/town, you MUST identify the exact or closest matching real-world location and include BOTH a structured JSON block AND a coordinate tag at the very end of your response in this exact format:
-[COORDS: 6.9934, 81.0550 | PLACE: Exact Place Name]
-\`\`\`json
-{"placeName": "Exact Place Name", "lat": 6.9934, "lng": 81.0550, "safetyTip": "Short safety advice"}
-\`\`\`
-If no specific place is mentioned or identifiable, omit the JSON block and COORDS tag.`;
-
-            const userParts = [{ text: userText || 'Analyze this uploaded photo/document/map, identify the exact geographic location, provide Sinhala details, safety tips, and output its exact latitude and longitude JSON.' }];
-            if (currentAttachment) {
-                userParts.push({
-                    inlineData: {
-                        mimeType: currentAttachment.mimeType,
-                        data: currentAttachment.base64
-                    }
-                });
-            }
-
-            try {
-                // Default to user's Cloudflare Worker AI Proxy (zero API key required for end users)
-                const apiUrl = customUserApiKey
-                    ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(customUserApiKey)}`
-                    : AI_PROXY_URL;
-
-                const payload = {
-                    contents: [{ role: 'user', parts: userParts }],
-                    systemInstruction: { parts: [{ text: systemInstructionText }] }
-                };
-
-                const result = await fetchGeminiWithBackoff(apiUrl, payload);
-                const rawReply = result?.candidates?.[0]?.content?.parts?.[0]?.text || 'සමාවෙන්න, පිළිතුරක් ලබාගැනීමට නොහැකි විය.';
-
-                // Extract JSON block or [COORDS: lat, lng | PLACE: Name] tag if present
-                let parsedLoc = null;
-                const jsonMatch = rawReply.match(/```json\s*([\s\S]*?)\s*```/);
-                const tagMatch = rawReply.match(/\[COORDS:\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*\|\s*PLACE:\s*([^\]]+)\]/i);
-
-                if (jsonMatch && jsonMatch[1]) {
-                    try {
-                        parsedLoc = JSON.parse(jsonMatch[1]);
-                    } catch (e) {}
-                } else if (tagMatch) {
-                    parsedLoc = {
-                        placeName: tagMatch[3].trim(),
-                        lat: parseFloat(tagMatch[1]),
-                        lng: parseFloat(tagMatch[2])
-                    };
-                } else if (directMatch) {
-                    parsedLoc = {
-                        placeName: 'Link / Coordinates Location',
-                        lat: parseFloat(directMatch[1]),
-                        lng: parseFloat(directMatch[2])
-                    };
-                }
-
-                const cleanReply = rawReply
-                    .replace(/```json[\s\S]*?```/g, '')
-                    .replace(/\[COORDS:[^\]]+\]/gi, '')
-                    .trim()
-                    .replace(/\n/g, '<br>');
-                appendAIChatMessage('ai', cleanReply);
-
-                if (parsedLoc && typeof parsedLoc.lat === 'number' && typeof parsedLoc.lng === 'number' && !isNaN(parsedLoc.lat)) {
-                    aiConfirmedTarget = parsedLoc;
-                    document.getElementById('ai-loc-name').textContent = parsedLoc.placeName || 'AI Detected Location';
-                    document.getElementById('ai-loc-coords').textContent = `${parsedLoc.lat.toFixed(5)}°, ${parsedLoc.lng.toFixed(5)}°`;
-                    document.getElementById('ai-detected-location-card').classList.remove('hidden');
-                }
-            } catch (err) {
-<!-- ... existing code ... -->
+        // Math Helpers
+        function calcDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371e3, φ1 = lat1 * Math.PI/180, φ2 = lat2 * Math.PI/180;
+            const Δφ = (lat2-lat1) * Math.PI/180, Δλ = (lon2-lon1) * Math.PI/180;
+            const a = Math.sin(Δφ/2)**2 + Math.cos(φ1)*Math.cos(φ2)*Math.sin(Δλ/2)**2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        }
+        function calcBearing(lat1, lon1, lat2, lon2) {
+            const φ1 = lat1 * Math.PI/180, φ2 = lat2 * Math.PI/180, Δλ = (lon2-lon1) * Math.PI/180;
+            const y = Math.sin(Δλ) * Math.cos(φ2);
+            const x = Math.cos(φ1)*Math.sin(φ2) - Math.sin(φ1)*Math.cos(φ2)*Math.cos(Δλ);
+            return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+        }
+        function getCardinal(deg) {
+            const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+            return dirs[Math.round(deg / 45) % 8];
+        }
+    </script>
+</body>
+</html>
