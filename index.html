@@ -6,7 +6,7 @@
     <title>TrailGuard AI Pro — Ultra Clear HD & Offline GPS Navigator</title>
     
     <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
@@ -24,30 +24,32 @@
             --glass-border: rgba(255, 255, 255, 0.16);
         }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-        body, html {
-            margin: 0; padding: 0; width: 100%; height: 100%;
-            overflow: hidden; background: #0b1120;
+        html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            overflow: hidden !important;
+            background: #0f172a !important;
             font-family: 'Inter', 'Noto Sans Sinhala', 'Noto Sans Tamil', sans-serif;
             color: #f8fafc;
         }
 
-        /* Clean Map Container */
+        /* Guaranteed Full-Screen Map Container */
         #map {
-            width: 100vw; height: 100vh; z-index: 1;
-            background-color: #0f172a;
-        }
-        /* Subtle tactical grid ONLY when user explicitly selects Offline Radar Grid */
-        #map.offline-grid-mode {
-            background-color: #070d19;
-            background-image:
-                linear-gradient(rgba(16, 185, 129, 0.15) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(16, 185, 129, 0.15) 1px, transparent 1px);
-            background-size: 40px 40px;
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            z-index: 1 !important;
+            background-color: #1e293b !important;
         }
 
-        /* Crisp HD Tile Rendering without grid artifacts */
         .hd-crisp-tiles img.leaflet-tile {
-            filter: contrast(1.08) saturate(1.14);
+            filter: contrast(1.06) saturate(1.12);
         }
         
         .glass {
@@ -402,9 +404,7 @@
         </button>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- OFFLINE MAP DOWNLOADER & STORAGE VAULT MODAL                          -->
-    <!-- ===================================================================== -->
+    <!-- OFFLINE MAP DOWNLOADER MODAL -->
     <div id="offline-modal" class="hidden fixed inset-0 z-[2100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="glass w-full max-w-md rounded-3xl p-5 border border-cyan-400/35 space-y-4">
             <div class="flex items-center justify-between">
@@ -430,7 +430,7 @@
                     <span class="font-bold text-emerald-300">✅ 100% Active (No Data Needed)</span>
                 </div>
                 <p class="text-[11px] text-slate-300 leading-relaxed pt-1">
-                    පහත බොත්තම එබූ විට දැනට සිතියමේ පෙනෙන ප්‍රදේශයේ <b>HD Satellite & Terrain Tiles</b> ඔබගේ දුරකථනයේ Save වේ. කැලේ ඇතුළේ Signal නැති වුණත් සිතියම Clear විදිහට පෙනේ!
+                    පහත බොත්තම එබූ විට දැනට සිතියමේ පෙනෙන ප්‍රදේශයේ <b>HD Satellite & Terrain Tiles</b> ඔබගේ දුරකථනයේ Save වේ.
                 </p>
             </div>
 
@@ -455,9 +455,7 @@
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- OFFLINE WAYPOINTS (TENT, WATER, CAR, HAZARD) & GPX MODAL              -->
-    <!-- ===================================================================== -->
+    <!-- OFFLINE WAYPOINTS & GPX MODAL -->
     <div id="waypoints-modal" class="hidden fixed inset-0 z-[2100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="glass w-full max-w-md rounded-3xl p-5 border border-amber-400/35 space-y-3 max-h-[88vh] flex flex-col">
             <div class="flex items-center justify-between">
@@ -494,9 +492,7 @@
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- OFFLINE SURVIVAL TOOLKIT MODAL (WHISTLE, SOS STROBE, GPS COORDS)       -->
-    <!-- ===================================================================== -->
+    <!-- OFFLINE SURVIVAL TOOLKIT MODAL -->
     <div id="survival-modal" class="hidden fixed inset-0 z-[2100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
         <div id="survival-card-box" class="glass w-full max-w-md rounded-3xl p-5 border border-rose-400/40 space-y-4">
             <div class="flex items-center justify-between">
@@ -527,9 +523,7 @@
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- SQUAD LIVE GROUP ROOM MODAL                                           -->
-    <!-- ===================================================================== -->
+    <!-- SQUAD LIVE GROUP ROOM MODAL -->
     <div id="squad-modal" class="hidden fixed inset-0 z-[2100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
         <div class="glass w-full max-w-lg rounded-3xl overflow-hidden flex flex-col max-h-[90vh] border border-amber-400/35">
             <div class="p-4 bg-gradient-to-r from-amber-900/70 to-slate-900/95 border-b border-white/10 flex items-center justify-between">
@@ -695,7 +689,7 @@
     </div>
 
     <!-- Leaflet JS -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         // ==========================================
         // 0. MULTI-LANGUAGE DICTIONARY (SI / EN / TA)
@@ -956,7 +950,7 @@
         }
 
         // ==========================================
-        // 1. ZERO-CORS ULTRA-CLEAR HD MAP + OFFLINE VAULT
+        // 1. 100% RELIABLE ZERO-BLOCK HD TILE ENGINE
         // ==========================================
         const AI_PROXY_URL = "https://pramod.maduthisarapramod.workers.dev/";
         let userLat = 6.9885, userLng = 81.0550;
@@ -965,20 +959,22 @@
         let selectedSpot = null, selectedMarker = null, routeLayer = null;
         let poiLayer = L.layerGroup(), multiStops = [], rainLayer = null;
 
-        // IndexedDB for Offline Map Tiles (CORS-Enabled ArcGIS & OSM)
+        // IndexedDB for Offline Map Tiles
         let tileDB = null;
-        const DB_NAME = "TrailGuardOfflineTiles_V2";
+        const DB_NAME = "TrailGuardOfflineTiles_V3";
         const STORE_NAME = "tiles";
 
         function initTileDB() {
             return new Promise((resolve) => {
-                const req = indexedDB.open(DB_NAME, 1);
-                req.onupgradeneeded = (e) => {
-                    const db = e.target.result;
-                    if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
-                };
-                req.onsuccess = (e) => { tileDB = e.target.result; updateOfflineTileCount(); resolve(tileDB); };
-                req.onerror = () => resolve(null);
+                try {
+                    const req = indexedDB.open(DB_NAME, 1);
+                    req.onupgradeneeded = (e) => {
+                        const db = e.target.result;
+                        if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+                    };
+                    req.onsuccess = (e) => { tileDB = e.target.result; updateOfflineTileCount(); resolve(tileDB); };
+                    req.onerror = () => resolve(null);
+                } catch (e) { resolve(null); }
             });
         }
         initTileDB();
@@ -1029,57 +1025,56 @@
         window.addEventListener('offline', updateNetworkBadge);
         updateNetworkBadge();
 
-        // Initialize Map with Smooth Over-Zoom Scaling (No blank boxes at any zoom!)
-        const map = L.map('map', { zoomControl: false, maxZoom: 21 }).setView([userLat, userLng], 15);
+        // Initialize Map
+        const map = L.map('map', {
+            zoomControl: false,
+            maxZoom: 21,
+            preferCanvas: true
+        }).setView([userLat, userLng], 15);
 
-        // Reliable Direct Tile Layers with maxNativeZoom so zooming NEVER shows blank boxes
+        // Force Leaflet to recalculate container dimensions immediately & after load
+        setTimeout(() => map.invalidateSize(), 150);
+        setTimeout(() => map.invalidateSize(), 600);
+        window.addEventListener('resize', () => map.invalidateSize());
+
+        // Official Zero-Block Tile Providers (Esri World Imagery + Labels + OSM + OpenTopo)
+        const esriSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 18,
+            maxZoom: 21
+        });
+
+        const esriLabels = L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 18,
+            maxZoom: 21
+        });
+
+        const esriRoadsOverlay = L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 18,
+            maxZoom: 21,
+            opacity: 0.75
+        });
+
         const baseLayers = {
-            hybrid: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-                maxNativeZoom: 18,
-                maxZoom: 21,
-                errorTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-            }),
+            hybrid: L.layerGroup([esriSatellite, esriRoadsOverlay, esriLabels]),
             esri_sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                maxNativeZoom: 17,
-                maxZoom: 21,
-                errorTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+                maxNativeZoom: 18,
+                maxZoom: 21
             }),
             topo: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-                maxNativeZoom: 17,
-                maxZoom: 21,
-                errorTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-            }),
-            streets: L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
                 maxNativeZoom: 18,
-                maxZoom: 21,
-                errorTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+                maxZoom: 21
+            }),
+            streets: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                subdomains: ['a', 'b', 'c'],
+                maxNativeZoom: 19,
+                maxZoom: 21
             })
         };
 
-        // Offline Cached Overlay Layer (automatically serves saved tiles when offline!)
-        const OfflineVaultLayer = L.TileLayer.extend({
-            createTile: function (coords, done) {
-                const tile = document.createElement('img');
-                const key = `esri_${coords.z}_${coords.x}_${coords.y}`;
-                getTileFromDB(key).then(blob => {
-                    if (blob) {
-                        tile.src = URL.createObjectURL(blob);
-                        done(null, tile);
-                    } else {
-                        tile.style.display = 'none';
-                        done(null, tile);
-                    }
-                });
-                return tile;
-            }
-        });
-        const offlineVaultOverlay = new OfflineVaultLayer('', { maxNativeZoom: 17, maxZoom: 21, zIndex: 5 });
-
         let currentBaseLayer = baseLayers.hybrid.addTo(map);
-        offlineVaultOverlay.addTo(map);
         poiLayer.addTo(map);
 
-        // Forest Footpaths & Hiking Trails Overlay (Waymarked Trails)
+        // Forest Footpaths & Hiking Trails Overlay
         const hikingTrailsOverlay = L.tileLayer('https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', { opacity: 0.85, maxNativeZoom: 17, maxZoom: 21, zIndex: 10 });
         let trailsOverlayActive = false;
 
@@ -1131,7 +1126,7 @@
             }
         });
 
-        // Offline Map Downloader Function (Uses CORS-Enabled ArcGIS World Imagery)
+        // Offline Map Downloader Function
         function openOfflineModal() { document.getElementById('offline-modal').classList.remove('hidden'); updateOfflineTileCount(); }
         function closeOfflineModal() { document.getElementById('offline-modal').classList.add('hidden'); }
 
@@ -1176,16 +1171,14 @@
             }
 
             btn.disabled = false;
-            offlineVaultOverlay.redraw();
             updateOfflineTileCount();
-            alert(`✅ HD Satellite කොටස් ${savedCount}ක් Offline Vault එකට Save විය! දැන් Signal නැති තැනකට ගියත් මේ ප්‍රදේශය Clear විදිහට පෙනේ.`);
+            alert(`✅ HD Satellite කොටස් ${savedCount}ක් Offline Vault එකට Save විය!`);
         }
 
         function clearOfflineTileCache() {
             if (!tileDB) return;
             const tx = tileDB.transaction(STORE_NAME, "readwrite");
             tx.objectStore(STORE_NAME).clear().onsuccess = () => {
-                offlineVaultOverlay.redraw();
                 updateOfflineTileCount();
                 alert("🗑️ Offline Map Cache ඉවත් කරන ලදී.");
             };
@@ -1953,7 +1946,7 @@
             map.flyTo([lat, lng], 16); fetchWeather(lat, lng); selectDestination(lat, lng, name); navigateToSelected();
         }
 
-        // Direct Satellite GPS Watcher (Works 100% Offline)
+        // Direct Satellite GPS Watcher
         function startGPS() {
             if (!navigator.geolocation) return;
             navigator.geolocation.watchPosition(pos => {
