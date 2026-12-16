@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>TrailGuard AI Pro — Ultra Clear Offline & Tactical GPS Navigator</title>
+    <title>TrailGuard AI Pro — Ultra Clear HD & Offline GPS Navigator</title>
     
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -21,37 +21,41 @@
     <style>
         :root {
             --glass-bg: rgba(9, 14, 26, 0.92);
-            --glass-border: rgba(255, 255, 255, 0.15);
+            --glass-border: rgba(255, 255, 255, 0.16);
         }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body, html {
             margin: 0; padding: 0; width: 100%; height: 100%;
-            overflow: hidden; background: #060a12;
+            overflow: hidden; background: #0b1120;
             font-family: 'Inter', 'Noto Sans Sinhala', 'Noto Sans Tamil', sans-serif;
             color: #f8fafc;
         }
 
-        /* Ultra-Clear Crisp Map Tile Rendering + Tactical Grid Fallback when Offline */
+        /* Clean Map Container */
         #map {
             width: 100vw; height: 100vh; z-index: 1;
+            background-color: #0f172a;
+        }
+        /* Subtle tactical grid ONLY when user explicitly selects Offline Radar Grid */
+        #map.offline-grid-mode {
             background-color: #070d19;
             background-image:
-                linear-gradient(rgba(16, 185, 129, 0.12) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(16, 185, 129, 0.12) 1px, transparent 1px),
-                radial-gradient(circle at center, rgba(16, 185, 129, 0.08) 0%, transparent 70%);
-            background-size: 40px 40px, 40px 40px, 100% 100%;
+                linear-gradient(rgba(16, 185, 129, 0.15) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(16, 185, 129, 0.15) 1px, transparent 1px);
+            background-size: 40px 40px;
         }
+
+        /* Crisp HD Tile Rendering without grid artifacts */
         .hd-crisp-tiles img.leaflet-tile {
-            filter: contrast(1.12) saturate(1.18) brightness(1.03);
-            image-rendering: -webkit-optimize-contrast;
+            filter: contrast(1.08) saturate(1.14);
         }
         
         .glass {
             background: var(--glass-bg);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
             border: 1px solid var(--glass-border);
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -69,7 +73,7 @@
             width: 0; height: 0;
             border-left: 22px solid transparent;
             border-right: 22px solid transparent;
-            border-top: 42px solid rgba(16, 185, 129, 0.38);
+            border-top: 42px solid rgba(16, 185, 129, 0.42);
             border-radius: 50%;
             pointer-events: none;
             transition: transform 0.15s ease-out;
@@ -78,12 +82,12 @@
         .gps-pulse {
             width: 22px; height: 22px; border-radius: 50%;
             background: #10b981; border: 3px solid #ffffff;
-            box-shadow: 0 0 0 rgba(16, 185, 129, 0.8);
+            box-shadow: 0 0 0 rgba(16, 185, 129, 0.85);
             animation: pulse 1.8s infinite;
             z-index: 2;
         }
         @keyframes pulse {
-            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.8); }
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.85); }
             70% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
             100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
         }
@@ -100,14 +104,11 @@
             100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); background: #ef4444; }
         }
 
-        /* SOS Strobe Screen Flash */
         @keyframes strobeFlash {
             0%, 49% { background: #ffffff; color: #000000; }
             50%, 100% { background: #dc2626; color: #ffffff; }
         }
-        .sos-strobe-active {
-            animation: strobeFlash 0.35s infinite;
-        }
+        .sos-strobe-active { animation: strobeFlash 0.35s infinite; }
 
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
             background: rgba(9, 14, 26, 0.96) !important;
@@ -116,7 +117,6 @@
             border-radius: 14px !important;
         }
         .leaflet-control-attribution { display: none !important; }
-
         .top-safe { padding-top: max(10px, env(safe-area-inset-top)); }
     </style>
 </head>
@@ -213,7 +213,7 @@
                 </div>
             </div>
 
-            <!-- OFF-TRAIL DEVIATION WARNING BANNER (WHEN BACKTRACKING & OFF-PATH > 25m) -->
+            <!-- OFF-TRAIL DEVIATION WARNING BANNER -->
             <div id="off-trail-banner" class="hidden pointer-events-auto bg-gradient-to-r from-amber-600 via-orange-600 to-red-600 border-2 border-white rounded-2xl p-3 shadow-[0_0_25px_rgba(245,158,11,0.9)] flex items-center justify-between gap-2 animate-pulse">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-9 h-9 rounded-xl bg-white text-orange-600 flex items-center justify-center font-black text-lg shrink-0">⚠️</div>
@@ -260,7 +260,7 @@
 
         <div id="panel-body" class="hidden sm:block px-3.5 pb-3.5 pt-1 border-t border-white/10 space-y-2.5 max-h-[60vh] sm:max-h-[75vh] overflow-y-auto no-scrollbar">
             
-            <!-- Backtrack Live Guidance Banner inside Panel -->
+            <!-- Backtrack Live Guidance Banner -->
             <div id="backtrack-hud-box" class="hidden bg-gradient-to-r from-orange-950/90 to-amber-950/90 p-2.5 rounded-xl border border-amber-400/50 space-y-1">
                 <div class="flex items-center justify-between">
                     <span class="text-[10px] font-black text-amber-300 uppercase">🔙 Backtrack Return Active</span>
@@ -279,7 +279,7 @@
                     <button onclick="setBaseMap('hybrid')" id="btn-hybrid" data-i18n="mapHybrid" class="map-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-emerald-600 text-white border border-emerald-400/40">🛰️ ගස් කොළන් (HD)</button>
                     <button onclick="setBaseMap('esri_sat')" id="btn-esri_sat" data-i18n="mapSat" class="map-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-slate-800/80 text-slate-300 border border-white/10">🌍 Ultra Satellite</button>
                     <button onclick="setBaseMap('topo')" id="btn-topo" data-i18n="mapTopo" class="map-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-slate-800/80 text-slate-300 border border-white/10">⛰️ කඳු/භූමිය (Topo)</button>
-                    <button onclick="setBaseMap('offline_grid')" id="btn-offline_grid" class="map-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-slate-800/80 text-cyan-300 border border-cyan-500/30">📡 Offline Radar Grid</button>
+                    <button onclick="setBaseMap('streets')" id="btn-streets" class="map-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-slate-800/80 text-slate-300 border border-white/10">🛣️ පාරවල් (Roads)</button>
                 </div>
             </div>
 
@@ -430,7 +430,7 @@
                     <span class="font-bold text-emerald-300">✅ 100% Active (No Data Needed)</span>
                 </div>
                 <p class="text-[11px] text-slate-300 leading-relaxed pt-1">
-                    පහත බොත්තම එබූ විට දැනට සිතියමේ පෙනෙන ප්‍රදේශයේ <b>Zoom Level 14 සිට 17 දක්වා</b> සියලුම HD Satellite & Topo සිතියම් කොටස් ඔබගේ දුරකථනයේ Save වේ. කැලේ ඇතුළේ Data නැති වුණත් සිතියම Clear විදිහට පෙනේ!
+                    පහත බොත්තම එබූ විට දැනට සිතියමේ පෙනෙන ප්‍රදේශයේ <b>HD Satellite & Terrain Tiles</b> ඔබගේ දුරකථනයේ Save වේ. කැලේ ඇතුළේ Signal නැති වුණත් සිතියම Clear විදිහට පෙනේ!
                 </p>
             </div>
 
@@ -465,26 +465,23 @@
                 <button onclick="closeWaypointsModal()" class="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <!-- Quick Mark Current GPS Spot -->
             <div class="grid grid-cols-4 gap-1.5 text-center">
-                <button onclick="quickAddWaypoint('⛺ Tent / Camp', '#f59e0b')" class="p-2 rounded-xl bg-amber-600/25 border border-amber-400/40 hover:bg-amber-600/40 text-xs font-bold">
+                <button onclick="quickAddWaypoint('⛺ Tent / Camp')" class="p-2 rounded-xl bg-amber-600/25 border border-amber-400/40 hover:bg-amber-600/40 text-xs font-bold">
                     <div class="text-lg">⛺</div>Tent
                 </button>
-                <button onclick="quickAddWaypoint('💧 Water Source', '#38bdf8')" class="p-2 rounded-xl bg-sky-600/25 border border-sky-400/40 hover:bg-sky-600/40 text-xs font-bold">
+                <button onclick="quickAddWaypoint('💧 Water Source')" class="p-2 rounded-xl bg-sky-600/25 border border-sky-400/40 hover:bg-sky-600/40 text-xs font-bold">
                     <div class="text-lg">💧</div>Water
                 </button>
-                <button onclick="quickAddWaypoint('🚗 Parked Vehicle', '#10b981')" class="p-2 rounded-xl bg-emerald-600/25 border border-emerald-400/40 hover:bg-emerald-600/40 text-xs font-bold">
+                <button onclick="quickAddWaypoint('🚗 Parked Vehicle')" class="p-2 rounded-xl bg-emerald-600/25 border border-emerald-400/40 hover:bg-emerald-600/40 text-xs font-bold">
                     <div class="text-lg">🚗</div>Vehicle
                 </button>
-                <button onclick="quickAddWaypoint('⚠️ Danger / Cliff', '#ef4444')" class="p-2 rounded-xl bg-rose-600/25 border border-rose-400/40 hover:bg-rose-600/40 text-xs font-bold">
+                <button onclick="quickAddWaypoint('⚠️ Danger / Cliff')" class="p-2 rounded-xl bg-rose-600/25 border border-rose-400/40 hover:bg-rose-600/40 text-xs font-bold">
                     <div class="text-lg">⚠️</div>Hazard
                 </button>
             </div>
 
-            <!-- Saved Pins List -->
             <div id="saved-waypoints-list" class="flex-1 overflow-y-auto space-y-2 text-xs min-h-[120px]"></div>
 
-            <!-- GPX Export & Import -->
             <div class="pt-2 border-t border-white/10 grid grid-cols-2 gap-2">
                 <button onclick="exportTrackGPX()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">
                     📤 Export GPX File
@@ -507,14 +504,12 @@
                 <button onclick="closeSurvivalModal()" class="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <!-- Exact Offline GPS Card for Rescue Teams -->
             <div class="bg-slate-950/90 p-3.5 rounded-2xl border border-emerald-500/30 space-y-1 text-center">
                 <div class="text-[10px] text-emerald-400 font-bold uppercase">Satellite GPS Lock (Works Without Signal)</div>
                 <div id="surv-coords" class="text-base font-black text-white font-mono">6.98850° N, 81.05500° E</div>
-                <div id="surv-alt-sun" class="text-[11px] text-slate-300">Altitude: -- m • Sunset: ~18:15</div>
+                <div id="surv-alt-sun" class="text-[11px] text-slate-300">Sunset: ~18:15 • Offline GPS Ready</div>
             </div>
 
-            <!-- Rescue Whistle & SOS Screen Strobe -->
             <div class="grid grid-cols-2 gap-2.5">
                 <button onclick="toggleRescueWhistle()" id="whistle-btn" class="py-3.5 px-3 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs flex flex-col items-center gap-1 shadow-lg">
                     <i class="fa-solid fa-volume-high text-xl"></i>
@@ -533,7 +528,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- SQUAD LIVE GROUP ROOM MODAL (40+ MEMBERS, DISTRESS BEACON, CHAT, CALL) -->
+    <!-- SQUAD LIVE GROUP ROOM MODAL                                           -->
     <!-- ===================================================================== -->
     <div id="squad-modal" class="hidden fixed inset-0 z-[2100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
         <div class="glass w-full max-w-lg rounded-3xl overflow-hidden flex flex-col max-h-[90vh] border border-amber-400/35">
@@ -550,7 +545,6 @@
                 <button onclick="closeSquadModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <!-- VIEW 1: CREATE OR JOIN SQUAD ROOM -->
             <div id="squad-lobby-view" class="p-5 space-y-4 overflow-y-auto">
                 <div>
                     <label data-i18n="yourNameLabel" class="block text-xs font-bold text-slate-300 mb-1.5">ඔබේ නම (Your Name)</label>
@@ -570,7 +564,6 @@
                 </div>
             </div>
 
-            <!-- VIEW 2: ACTIVE SQUAD ROOM -->
             <div id="squad-active-view" class="hidden flex-1 flex flex-col overflow-hidden">
                 <div class="p-3 bg-red-950/60 border-b border-red-500/40">
                     <button onclick="toggleMySquadDistress()" id="squad-modal-sos-btn" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 border-2 border-red-300/70 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.6)] transition active:scale-95">
@@ -963,10 +956,18 @@
         }
 
         // ==========================================
-        // 1. OFFLINE INDEXEDDB MAP TILE CACHE ENGINE
+        // 1. ZERO-CORS ULTRA-CLEAR HD MAP + OFFLINE VAULT
         // ==========================================
+        const AI_PROXY_URL = "https://pramod.maduthisarapramod.workers.dev/";
+        let userLat = 6.9885, userLng = 81.0550;
+        let hasRealGPS = false;
+        let autoFollow = true;
+        let selectedSpot = null, selectedMarker = null, routeLayer = null;
+        let poiLayer = L.layerGroup(), multiStops = [], rainLayer = null;
+
+        // IndexedDB for Offline Map Tiles (CORS-Enabled ArcGIS & OSM)
         let tileDB = null;
-        const DB_NAME = "TrailGuardOfflineTilesDB";
+        const DB_NAME = "TrailGuardOfflineTiles_V2";
         const STORE_NAME = "tiles";
 
         function initTileDB() {
@@ -1014,41 +1015,6 @@
             } catch (e) {}
         }
 
-        // Custom Offline-First Cached Leaflet TileLayer
-        const OfflineCachedTileLayer = L.TileLayer.extend({
-            createTile: function (coords, done) {
-                const tile = document.createElement('img');
-                tile.setAttribute('role', 'presentation');
-                const url = this.getTileUrl(coords);
-                const cacheKey = `${this.options.layerId}_${coords.z}_${coords.x}_${coords.y}`;
-
-                getTileFromDB(cacheKey).then(cachedBlob => {
-                    if (cachedBlob) {
-                        tile.src = URL.createObjectURL(cachedBlob);
-                        done(null, tile);
-                    } else if (navigator.onLine) {
-                        fetch(url).then(res => {
-                            if (!res.ok) throw new Error();
-                            return res.blob();
-                        }).then(blob => {
-                            saveTileToDB(cacheKey, blob);
-                            tile.src = URL.createObjectURL(blob);
-                            done(null, tile);
-                        }).catch(() => {
-                            tile.src = url;
-                            done(null, tile);
-                        });
-                    } else {
-                        // Offline & not cached: transparent tile so Tactical Radar Grid shows underneath
-                        tile.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-                        done(null, tile);
-                    }
-                });
-                return tile;
-            }
-        });
-
-        // Network Online / Offline Status Monitor
         function updateNetworkBadge() {
             const badge = document.getElementById('net-badge');
             if (navigator.onLine) {
@@ -1063,36 +1029,58 @@
         window.addEventListener('offline', updateNetworkBadge);
         updateNetworkBadge();
 
-        // ==========================================
-        // 2. ULTRA-CLEAR HD MAP & HIKING TRAILS OVERLAY
-        // ==========================================
-        const AI_PROXY_URL = "https://pramod.maduthisarapramod.workers.dev/";
-        let userLat = 6.9885, userLng = 81.0550;
-        let hasRealGPS = false;
-        let autoFollow = true;
-        let selectedSpot = null, selectedMarker = null, routeLayer = null;
-        let poiLayer = L.layerGroup(), multiStops = [], rainLayer = null;
+        // Initialize Map with Smooth Over-Zoom Scaling (No blank boxes at any zoom!)
+        const map = L.map('map', { zoomControl: false, maxZoom: 21 }).setView([userLat, userLng], 15);
 
-        const map = L.map('map', { zoomControl: false, maxZoom: 21 }).setView([userLat, userLng], 16);
-
+        // Reliable Direct Tile Layers with maxNativeZoom so zooming NEVER shows blank boxes
         const baseLayers = {
-            hybrid: new OfflineCachedTileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { layerId: 'hybrid', maxNativeZoom: 20, maxZoom: 21, detectRetina: true }),
-            esri_sat: new OfflineCachedTileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { layerId: 'esri_sat', maxNativeZoom: 18, maxZoom: 21, detectRetina: true }),
-            topo: new OfflineCachedTileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { layerId: 'topo', maxNativeZoom: 18, maxZoom: 21, detectRetina: true }),
-            offline_grid: L.gridLayer({
-                createTile: function() {
-                    const div = document.createElement('div');
-                    div.style.border = '1px dashed rgba(16, 185, 129, 0.22)';
-                    return div;
-                }
+            hybrid: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                maxNativeZoom: 18,
+                maxZoom: 21,
+                errorTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+            }),
+            esri_sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                maxNativeZoom: 17,
+                maxZoom: 21,
+                errorTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+            }),
+            topo: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+                maxNativeZoom: 17,
+                maxZoom: 21,
+                errorTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+            }),
+            streets: L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+                maxNativeZoom: 18,
+                maxZoom: 21,
+                errorTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
             })
         };
 
+        // Offline Cached Overlay Layer (automatically serves saved tiles when offline!)
+        const OfflineVaultLayer = L.TileLayer.extend({
+            createTile: function (coords, done) {
+                const tile = document.createElement('img');
+                const key = `esri_${coords.z}_${coords.x}_${coords.y}`;
+                getTileFromDB(key).then(blob => {
+                    if (blob) {
+                        tile.src = URL.createObjectURL(blob);
+                        done(null, tile);
+                    } else {
+                        tile.style.display = 'none';
+                        done(null, tile);
+                    }
+                });
+                return tile;
+            }
+        });
+        const offlineVaultOverlay = new OfflineVaultLayer('', { maxNativeZoom: 17, maxZoom: 21, zIndex: 5 });
+
         let currentBaseLayer = baseLayers.hybrid.addTo(map);
+        offlineVaultOverlay.addTo(map);
         poiLayer.addTo(map);
 
         // Forest Footpaths & Hiking Trails Overlay (Waymarked Trails)
-        const hikingTrailsOverlay = L.tileLayer('https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', { opacity: 0.85, maxZoom: 18 });
+        const hikingTrailsOverlay = L.tileLayer('https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', { opacity: 0.85, maxNativeZoom: 17, maxZoom: 21, zIndex: 10 });
         let trailsOverlayActive = false;
 
         function toggleHikingTrailsOverlay() {
@@ -1143,7 +1131,7 @@
             }
         });
 
-        // Offline Map Downloader Function
+        // Offline Map Downloader Function (Uses CORS-Enabled ArcGIS World Imagery)
         function openOfflineModal() { document.getElementById('offline-modal').classList.remove('hidden'); updateOfflineTileCount(); }
         function closeOfflineModal() { document.getElementById('offline-modal').classList.add('hidden'); }
 
@@ -1163,20 +1151,22 @@
                 }
             });
 
-            const capped = tileList.slice(0, 260); // Safe limit for fast mobile caching
+            const capped = tileList.slice(0, 220);
             document.getElementById('offline-progress-box').classList.remove('hidden');
             const btn = document.getElementById('start-offline-dl-btn');
             btn.disabled = true;
 
             let doneCount = 0;
+            let savedCount = 0;
             for (const item of capped) {
-                const url = `https://mt1.google.com/vt/lyrs=y&x=${item.x}&y=${item.y}&z=${item.z}`;
-                const cacheKey = `hybrid_${item.z}_${item.x}_${item.y}`;
+                const url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${item.z}/${item.y}/${item.x}`;
+                const cacheKey = `esri_${item.z}_${item.x}_${item.y}`;
                 try {
                     const res = await fetch(url);
                     if (res.ok) {
                         const blob = await res.blob();
                         saveTileToDB(cacheKey, blob);
+                        savedCount++;
                     }
                 } catch (e) {}
                 doneCount++;
@@ -1186,14 +1176,16 @@
             }
 
             btn.disabled = false;
+            offlineVaultOverlay.redraw();
             updateOfflineTileCount();
-            alert(`✅ සිතියම් කොටස් ${doneCount}ක් Offline Vault එකට Save විය! දැන් Signal නැති තැනකට ගියත් මේ ප්‍රදේශය Clear විදිහට පෙනේ.`);
+            alert(`✅ HD Satellite කොටස් ${savedCount}ක් Offline Vault එකට Save විය! දැන් Signal නැති තැනකට ගියත් මේ ප්‍රදේශය Clear විදිහට පෙනේ.`);
         }
 
         function clearOfflineTileCache() {
             if (!tileDB) return;
             const tx = tileDB.transaction(STORE_NAME, "readwrite");
             tx.objectStore(STORE_NAME).clear().onsuccess = () => {
+                offlineVaultOverlay.redraw();
                 updateOfflineTileCount();
                 alert("🗑️ Offline Map Cache ඉවත් කරන ලදී.");
             };
@@ -1204,7 +1196,7 @@
         // ==========================================
         let isTracking = false;
         let isBacktracking = false;
-        let trackPoints = []; // [[lat, lng, alt], ...]
+        let trackPoints = [];
         let trackPolyline = null;
         let backtrackPolyline = null;
         let startFlagMarker = null;
@@ -1213,7 +1205,6 @@
         let timerInterval = null;
         let offTrailBeepCooldown = 0;
 
-        // Restore saved offline breadcrumb trail on reload
         (function restoreSavedOfflineTrail() {
             try {
                 const saved = JSON.parse(localStorage.getItem('tg_offline_trail') || 'null');
@@ -1239,7 +1230,7 @@
             if (trackPoints.length === 0) return;
 
             const latlngs = trackPoints.map(p => [p[0], p[1]]);
-            trackPolyline = L.polyline(latlngs, { color: '#38bdf8', weight: 5, opacity: 0.9 }).addTo(map);
+            trackPolyline = L.polyline(latlngs, { color: '#38bdf8', weight: 5, opacity: 0.92 }).addTo(map);
             startFlagMarker = L.marker(latlngs[0], {
                 icon: L.divIcon({
                     className: '',
@@ -1298,7 +1289,6 @@
             isBacktracking = true;
             if (backtrackPolyline) map.removeLayer(backtrackPolyline);
 
-            // Reverse the exact recorded forest trail
             const reversedCoords = [...trackPoints].reverse().map(p => [p[0], p[1]]);
             backtrackPolyline = L.polyline(reversedCoords, {
                 color: '#f59e0b', weight: 6, dashArray: '10, 8', opacity: 0.95
@@ -1319,7 +1309,6 @@
         function updateBacktrackGuidance() {
             if (!isBacktracking || trackPoints.length < 2) return;
 
-            // Find closest point on recorded trail to check Off-Trail Deviation
             let minDistToTrail = Infinity;
             let closestIdx = 0;
             trackPoints.forEach((pt, idx) => {
@@ -1330,14 +1319,12 @@
                 }
             });
 
-            // Calculate remaining distance along the recorded path back to index 0 (Start)
             let remDist = minDistToTrail;
             for (let i = closestIdx; i > 0; i--) {
                 remDist += calcDistance(trackPoints[i][0], trackPoints[i][1], trackPoints[i-1][0], trackPoints[i-1][1]);
             }
             document.getElementById('backtrack-rem-dist').innerText = formatDistDual(remDist);
 
-            // Off-Trail Warning if > 25m away from recorded forest path
             const banner = document.getElementById('off-trail-banner');
             if (minDistToTrail > 25) {
                 banner.classList.remove('hidden');
@@ -1393,14 +1380,14 @@
         }
 
         // ==========================================
-        // 4. OFFLINE WAYPOINTS (TENT, WATER, VEHICLE) & GPX EXPORT/IMPORT
+        // 4. OFFLINE WAYPOINTS & GPX EXPORT/IMPORT
         // ==========================================
         let savedWaypoints = JSON.parse(localStorage.getItem('tg_offline_waypoints') || '[]');
         let waypointMarkersLayer = L.layerGroup().addTo(map);
 
         function renderWaypointPins() {
             waypointMarkersLayer.clearLayers();
-            savedWaypoints.forEach((wp, idx) => {
+            savedWaypoints.forEach((wp) => {
                 const emoji = wp.name.split(' ')[0] || '📌';
                 const m = L.marker([wp.lat, wp.lng], {
                     icon: L.divIcon({ className: '', html: `<div class="text-2xl drop-shadow">${emoji}</div>`, iconSize: [28, 28] })
@@ -1488,7 +1475,7 @@
         }
 
         // ==========================================
-        // 5. OFFLINE SURVIVAL TOOLKIT (WHISTLE, SOS STROBE, SUNSET)
+        // 5. OFFLINE SURVIVAL TOOLKIT
         // ==========================================
         let whistleOsc = null, whistleCtx = null, isWhistling = false, isStrobing = false;
 
@@ -1508,7 +1495,7 @@
                 whistleCtx = new (window.AudioContext || window.webkitAudioContext)();
                 whistleOsc = whistleCtx.createOscillator();
                 whistleOsc.type = 'triangle';
-                whistleOsc.frequency.setValueAtTime(3100, whistleCtx.currentTime); // High-pitch rescue frequency
+                whistleOsc.frequency.setValueAtTime(3100, whistleCtx.currentTime);
                 whistleOsc.connect(whistleCtx.destination);
                 whistleOsc.start();
                 isWhistling = true;
@@ -1534,12 +1521,11 @@
             }
         }
 
-        // Offline Solar Sunset Calculator (Approximate for Sri Lanka / Tropics)
         function updateOfflineSunset(lat) {
             const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
             const decl = 23.44 * Math.sin((360 / 365) * (dayOfYear - 81) * Math.PI / 180);
             const ha = Math.acos(-Math.tan(lat * Math.PI / 180) * Math.tan(decl * Math.PI / 180)) * 180 / Math.PI;
-            const sunsetDecimal = 12 + (ha / 15) + 0.12; // Local SL timezone offset adjustment
+            const sunsetDecimal = 12 + (ha / 15) + 0.12;
             const hrs = Math.floor(sunsetDecimal);
             const mins = Math.round((sunsetDecimal - hrs) * 60);
             const str = `${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
@@ -1923,7 +1909,7 @@
             return { type: 'text', query: text };
         }
         async function searchNominatim(query) {
-            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=lk&limit=5`, { headers: { 'Accept-Language': `${currentLang},en` } });
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5`, { headers: { 'Accept-Language': `${currentLang},en` } });
             return await res.json();
         }
         function handleSearchInput(val) {
@@ -2063,7 +2049,6 @@
                     }
                 } catch (e) {}
             }
-            // Offline Direct Tactical Bearing Line
             routeLayer = L.polyline([[userLat, userLng], [selectedSpot.lat, selectedSpot.lng]], { color: '#f59e0b', weight: 4, dashArray: '8, 8' }).addTo(map);
             map.fitBounds(routeLayer.getBounds(), { padding: [60, 80] });
         }
@@ -2101,7 +2086,7 @@
             const loadingId = "ai-load-" + Date.now();
             chatBox.innerHTML += `<div id="${loadingId}" class="bg-slate-800/80 p-3 rounded-2xl text-slate-400 mr-8"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Searching...</div>`;
             const langName = currentLang === 'en' ? 'English' : currentLang === 'ta' ? 'Tamil' : 'Sinhala';
-            const parts = [{ text: `You are TrailGuard AI for Sri Lanka navigation. Reply concisely in ${langName}. Identify location and ALWAYS end with: [COORDS: lat, lng, Place Name]. User GPS: ${userLat}, ${userLng}.\nRequest: ` + (parsed.query || text || "Identify location.") }];
+            const parts = [{ text: `You are TrailGuard AI navigation assistant. Reply concisely in ${langName}. Identify location and ALWAYS end with: [COORDS: lat, lng, Place Name]. User GPS: ${userLat}, ${userLng}.\nRequest: ` + (parsed.query || text || "Identify location.") }];
             if (aiFileBase64) parts.push({ inline_data: { mime_type: aiFileMime, data: aiFileBase64 } });
 
             let aiSucceeded = false;
@@ -2130,7 +2115,6 @@
         }
         function goToAILocation(lat, lng, name) { closeAIPanel(); map.flyTo([lat, lng], 16); fetchWeather(lat, lng); selectDestination(lat, lng, name); navigateToSelected(); }
 
-        // Waterfalls, Rivers & Cliffs Scan
         async function scanAreaPOIs() {
             const btn = document.getElementById('scan-btn');
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
